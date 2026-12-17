@@ -1,3 +1,4 @@
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
@@ -33,6 +34,7 @@ export async function onRequest(context) {
     }
 
     const cookies = request.headers.get("Cookie") || "";
+
     const match = cookies.match(
       /(?:^|;\s*)admin_session=([^;]+)/
     );
@@ -40,6 +42,7 @@ export async function onRequest(context) {
     if (!match) return denied();
 
     const parts = match[1].split(".");
+
     if (parts.length !== 3) return denied();
 
     const [expires, nonce, signature] = parts;
@@ -80,7 +83,14 @@ export async function onRequest(context) {
     return denied();
   }
 
-  const response = new Response(await next());
+  const original = await next();
+
+  const response = new Response(
+    original.body,
+    original
+  );
+
   response.headers.set("Cache-Control", "no-store");
+
   return response;
 }
