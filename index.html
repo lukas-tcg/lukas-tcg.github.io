@@ -142,7 +142,7 @@ h1 {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   background: #111;
   border-bottom: 1px solid var(--border);
   padding: 25px 5%;
@@ -350,6 +350,33 @@ dialog::backdrop {
 }
 .product-image img { width:100%; height:100%; object-fit:contain; }
 button:disabled { opacity:.5; cursor:not-allowed; }
+
+.languages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.language-card{padding:18px 8px;min-width:0;font-size:13px}
+.language-card[aria-pressed="true"]{border-color:var(--gold);background:#392c13}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr))}
+.filters input,.filters select{width:100%;min-width:0}
+.reset{font-size:13px;padding:8px 14px}
+.buyback{background:linear-gradient(135deg,#211b10,#151515);border:1px solid var(--border);border-radius:14px;padding:clamp(20px,4vw,48px)}
+.buyback p{max-width:760px;color:#ccc}
+.product{min-width:0;display:flex;flex-direction:column}
+.product-info{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.product-info .price{margin-top:auto;padding-top:12px}
+.products{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+section,[id="start"]{scroll-margin-top:110px}
+@media(max-width:900px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters input{grid-column:1/-1}}
+@media(max-width:750px){
+.header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 4%}
+.header-inner nav{grid-row:2;grid-column:1/-1;justify-content:center;gap:12px;font-size:12px}
+.header-inner>.btn{padding:10px;font-size:12px}.brand{gap:6px}.brand strong{font-size:16px}.brand small{font-size:8px;letter-spacing:1px}.brand img{width:42px;height:42px}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:18px 3%;gap:8px}.stats strong{font-size:22px}.stats span{font-size:11px}
+.categories{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category{padding:14px 5px;font-size:11px;overflow-wrap:anywhere}.category span{font-size:26px}.category strong{font-size:13px}
+.languages{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.language-card strong{font-size:19px}
+section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width:210px}.hero p{font-size:15px}h2{font-size:25px}
+.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-image{height:clamp(125px,45vw,220px)}.product-info{padding:10px}.product-info h3{font-size:15px}.product-info .details{font-size:12px}.product-info .btn{font-size:12px;padding:10px 5px}.price{font-size:21px}.tag{font-size:10px}
+.filters{gap:8px}.filters select,.filters input{font-size:16px;padding:10px 6px}dialog{padding:16px}.cart-item{flex-wrap:wrap}
+}
+@media(max-width:340px){.products{grid-template-columns:1fr}.header-inner{grid-template-columns:1fr}.header-inner nav{grid-row:auto}.stats strong{font-size:18px}}
 </style>
 </head>
 <body>
@@ -371,7 +398,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
     <a href="#start">Startseite</a>
     <a href="#shop">Shop</a>
     <a href="#kategorien">Kategorien</a>
-    <a href="#community">Über uns</a>
+    <a href="#ankauf">Ankauf</a>
+    <a href="#community">Über mich</a>
   </nav>
   <button class="btn" onclick="openCart()">
     🛒 Warenkorb (<span id="count">0</span>)
@@ -401,7 +429,6 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 </div>
 
 <div class="stats">
-  <div><strong>5.885</strong><span>Follower</span></div>
   <div><strong>6.800</strong><span>Verkaufte Artikel</span></div>
   <div><strong>5,0 ★</strong><span>Bewertung</span></div>
   <div><strong>1.118</strong><span>Rezensionen</span></div>
@@ -431,6 +458,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
       Unsere gesamte Auswahl
     </button>
   </div>
+  <h3>Nach Sprache entdecken</h3>
+  <div class="languages"><button class="category language-card" data-lang="DE" onclick="setLanguage('DE')"><strong>DE</strong>Deutsch</button><button class="category language-card" data-lang="EN" onclick="setLanguage('EN')"><strong>EN</strong>Englisch</button><button class="category language-card" data-lang="KOR" onclick="setLanguage('KOR')"><strong>KOR</strong>Koreanisch</button><button class="category language-card" data-lang="JP" onclick="setLanguage('JP')"><strong>JP</strong>Japanisch</button><button class="category language-card" data-lang="CHI" onclick="setLanguage('CHI')"><strong>CHI</strong>Chinesisch</button></div>
 </section>
 
 <section id="shop">
@@ -450,6 +479,8 @@ button:disabled { opacity:.5; cursor:not-allowed; }
       <option>Einzelkarten</option>
       <option>Sealed</option>
     </select>
+    <select id="language" aria-label="Sprache" onchange="renderProducts()"><option value="Alle">Alle Sprachen</option><option value="DE">DE – Deutsch</option><option value="EN">EN – Englisch</option><option value="KOR">KOR – Koreanisch</option><option value="JP">JP – Japanisch</option><option value="CHI">CHI – Chinesisch</option></select>
+    <select id="setFilter" aria-label="Set" onchange="renderProducts()"><option value="">Alle Sets</option></select>
     <select id="sort" aria-label="Sortierung"
     onchange="renderProducts()">
       <option value="default">Standard</option>
@@ -457,17 +488,25 @@ button:disabled { opacity:.5; cursor:not-allowed; }
       <option value="desc">Preis absteigend</option>
     </select>
   </div>
+  <button class="btn-outline reset" onclick="resetFilters()">Filter zurücksetzen</button>
+  <p id="resultCount" class="details" aria-live="polite"></p>
   <div id="products" class="products"></div>
 </section>
 
+<section id="ankauf">
+  <div class="buyback">
+    <div class="eyebrow">KARTENANKAUF</div>
+    <h2>Du möchtest Pokémon-Karten verkaufen?</h2>
+    <p>Ich kaufe auch Pokémon-Sammelkarten an. Egal ob Einzelkarten oder ganze Sammlungen: Schick mir gerne Fotos, Informationen zum Zustand und deine Preisvorstellung über Instagram. Ich melde mich bei dir, wenn Interesse besteht.</p>
+    <a class="btn" href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Ankauf anfragen</a>
+  </div>
+</section>
 <div class="community" id="community">
 <section>
-  <div class="eyebrow">UNSERE COMMUNITY</div>
-  <h2>Mehr als nur Sammelkarten.</h2>
+  <div class="eyebrow">ÜBER MICH</div>
+  <h2>Hey, ich bin Lukas!</h2>
   <p class="subtitle">
-    Hey, Lukas hier! Einzelkarten, entspannte Runden
-    und die gemeinsame Leidenschaft für Pokémon.
-    Folge mir auch auf Instagram und Whatnot.
+    Pokémon-Sammelkarten sind meine Leidenschaft. Mit LUKAS_TCG möchte ich Sammlern einen Ort bieten, an dem sie neue Lieblingskarten entdecken können. Folge mir auf Instagram und Whatnot und werde Teil der Community.
   </p>
   <div class="actions" style="justify-content:center">
     <a class="btn"
@@ -530,8 +569,9 @@ async function loadProducts(){
       products.forEach(p => { const q = Number(saved[p.id]); if(Number.isSafeInteger(q) && q > 0 && p.stock > 0) cart[p.id] = Math.min(q,p.stock); });
     } catch {}
     loadState = 'ready';
+    populateSets();
   } catch { loadState = 'error'; }
-  renderProducts(); updateCart();
+  renderProducts(); if(loadState === "ready") updateCart();
 }
 
 function money(cents){
@@ -540,15 +580,44 @@ function money(cents){
   });
 }
 
+function languageCode(value){
+  const v=String(value??'').trim().toLowerCase();
+  const groups={DE:['de','ger','deu','deutsch','german'],EN:['en','eng','englisch','english'],KOR:['kor','ko','kr','koreanisch','korean'],JP:['jp','ja','jpn','japanisch','japanese'],CHI:['chi','cn','zh','chs','cht','chinesisch','chinese','simplified chinese','traditional chinese']};
+  return Object.keys(groups).find(k=>groups[k].includes(v))||'';
+}
+function populateSets(){
+  const select=document.getElementById('setFilter');
+  select.replaceChildren(new Option('Alle Sets',''));
+  const sets=[...new Set(products.map(p=>String(p.set_name??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  sets.forEach(set=>select.add(new Option(set,set)));
+}
+function setLanguage(code){
+  document.getElementById('language').value=code;
+  renderProducts(); document.getElementById('shop').scrollIntoView();
+}
+function resetFilters(){
+  document.getElementById('search').value='';
+  document.getElementById('category').value='Alle';
+  document.getElementById('language').value='Alle';
+  document.getElementById('setFilter').value='';
+  document.getElementById('sort').value='default';
+  renderProducts();
+}
 function renderProducts(){
   const query = document.getElementById("search").value.toLowerCase();
   const category = document.getElementById("category").value;
   const sort = document.getElementById("sort").value;
+  const language=document.getElementById('language').value;
+  const set=document.getElementById('setFilter').value;
+  document.querySelectorAll('.language-card').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===language)));
   if(loadState !== "ready") { document.getElementById("products").textContent = loadState === "loading" ? "Produkte werden geladen …" : "Produkte konnten nicht geladen werden. Bitte lade die Seite erneut."; return; }
   let filtered = products.filter(p =>
-    [p.name,p.details].join(" ").toLowerCase().includes(query) &&
-    (category === "Alle" || p.category === category)
+    [p.name,p.details,p.description,p.category].join(" ").toLowerCase().includes(query) &&
+    (category === "Alle" || p.category === category) &&
+    (language === "Alle" || languageCode(p.language) === language) &&
+    (!set || String(p.set_name??"").trim() === set)
   );
+  document.getElementById("resultCount").textContent=filtered.length+" Produkte gefunden";
   if(sort === "asc") filtered.sort((a,b)=>a.price-b.price);
   if(sort === "desc") filtered.sort((a,b)=>b.price-a.price);
   document.getElementById("products").innerHTML =
@@ -596,7 +665,7 @@ function changeQty(id,change){
 
 function updateCart(){
   try {
-    localStorage.setItem("lukasPreviewCartV2",JSON.stringify(cart));
+    if(loadState === "ready") localStorage.setItem("lukasPreviewCartV2",JSON.stringify(cart));
   } catch(e) {}
   let count=0,total=0;
   let html="";
