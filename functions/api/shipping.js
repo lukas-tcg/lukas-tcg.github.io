@@ -236,7 +236,12 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     console.error("Shipping calculation failed", error);
 
-    return json({
+    return json({export function onRequestGet() {
+  return json({
+    status: "ok",
+    message: "LUKAS_TCG Versand-API erreichbar"
+  });
+}
       error: "Versandkosten konnten nicht berechnet werden."
     }, 500);
   }
