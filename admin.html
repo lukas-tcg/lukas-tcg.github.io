@@ -1,0 +1,251 @@
+ <!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LUKAS_TCG | Admin</title>
+<style>
+* { box-sizing: border-box; }
+:root {
+  --gold: #d4af37;
+  --bg: #090909;
+  --panel: #151515;
+  --border: #393023;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+header {
+  padding: 18px 5%;
+  background: #111;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+header img {
+  width: 65px;
+  height: 65px;
+  object-fit: contain;
+}
+h1, h2 { color: var(--gold); }
+h1 { font-size: 23px; margin: 0; }
+small { color: #aaa; }
+main {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+.login {
+  max-width: 420px;
+  margin: 70px auto;
+}
+input, select, textarea {
+  width: 100%;
+  padding: 13px;
+  margin: 10px 0;
+  background: #202020;
+  border: 1px solid #444;
+  border-radius: 8px;
+  color: white;
+  font: inherit;
+}
+button {
+  background: var(--gold);
+  color: #111;
+  border: none;
+  border-radius: 8px;
+  padding: 13px 20px;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 15px;
+}
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.login button { width: 100%; }
+button:hover:not(:disabled) {
+  background: #edca55;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
+}
+.stat {
+  font-size: 32px;
+  color: var(--gold);
+  font-weight: bold;
+  margin-top: 15px;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.message {
+  color: #ff8585;
+  margin-top: 15px;
+}
+.notice {
+  color: #d4af37;
+  line-height: 1.6;
+}
+a { color: var(--gold); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/logo.png" alt="LUKAS_TCG">
+  <div>
+    <h1>LUKAS_TCG | ADMIN</h1>
+    <small>Deine persönliche Shop-Verwaltung</small>
+  </div>
+</header>
+
+<main>
+
+<section id="loginPanel" class="panel login">
+  <h2>Admin-Anmeldung</h2>
+  <p>Melde dich an, um deinen Shop zu verwalten.</p>
+
+  <form id="loginForm">
+    <label for="password">Passwort</label>
+    <input
+      id="password"
+      type="password"
+      placeholder="Admin-Passwort eingeben"
+      autocomplete="current-password"
+      maxlength="1024"
+      required
+    >
+    <button id="loginButton" type="submit">
+      Anmelden
+    </button>
+  </form>
+
+  <div id="loginMessage" class="message" role="status"></div>
+
+  <p><a href="/">Zurück zum Shop</a></p>
+</section>
+
+<section id="dashboard" hidden>
+
+  <h2>Willkommen, Lukas!</h2>
+  <p>Hier verwaltest du deinen Onlineshop.</p>
+
+  <div class="grid">
+    <div class="panel">
+      Produkte
+      <div class="stat">–</div>
+    </div>
+
+    <div class="panel">
+      Bestellungen
+      <div class="stat">–</div>
+    </div>
+
+    <div class="panel">
+      Lagerbestand
+      <div class="stat">–</div>
+    </div>
+
+    <div class="panel">
+      Umsatz
+      <div class="stat">– €</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Produktverwaltung</h2>
+    <div class="actions">
+      <button disabled>+ Neues Produkt</button>
+      <button disabled>Produkte bearbeiten</button>
+      <button disabled>Bilder hochladen</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Bestellverwaltung</h2>
+    <div class="actions">
+      <button disabled>Neue Bestellungen</button>
+      <button disabled>Offene Zahlungen</button>
+      <button disabled>Versand verwalten</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <p class="notice">
+      Admin-Bereich im Aufbau.
+      Die Verwaltungsfunktionen werden
+      schrittweise freigeschaltet.
+    </p>
+    <a href="/">Zum Onlineshop</a>
+  </div>
+
+</section>
+
+</main>
+
+<script>
+const form = document.getElementById("loginForm");
+const message = document.getElementById("loginMessage");
+const button = document.getElementById("loginButton");
+const passwordInput = document.getElementById("password");
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  message.textContent = "";
+  button.disabled = true;
+  button.textContent = "Anmeldung läuft...";
+
+  try {
+    const response = await fetch("/api/admin/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        password: passwordInput.value
+      })
+    });
+
+    const data = await response.json();
+
+    if (response.ok && data.success === true) {
+      document.getElementById("loginPanel").hidden = true;
+      document.getElementById("dashboard").hidden = false;
+    } else {
+      message.textContent =
+        data.error || "Anmeldung fehlgeschlagen.";
+    }
+
+  } catch {
+    message.textContent =
+      "Verbindungsfehler. Bitte erneut versuchen.";
+  } finally {
+    passwordInput.value = "";
+    button.disabled = false;
+    button.textContent = "Anmelden";
+  }
+});
+</script>
+
+</body>
+</html>
