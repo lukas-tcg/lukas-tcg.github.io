@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lukas TCG | Pokémon Sammelkarten</title>
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  background: #0a0a0a;
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  line-height: 1.6;
+}
+header {
+  background: #111111;
+  border-bottom: 1px solid #c9a54e;
+  padding: 22px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.logo {
+  font-size: 28px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  color: #d4af37;
+}
+nav {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+nav a {
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+}
+nav a:hover {
+  color: #d4af37;
+}
+.hero {
+  text-align: center;
+  padding: 110px 20px;
+  background: radial-gradient(ellipse at top, #332914, #0a0a0a 70%);
+}
+.hero h1 {
+  font-size: clamp(42px, 8vw, 85px);
+  color: #d4af37;
+  letter-spacing: 5px;
+}
+.hero p {
+  color: #cccccc;
+  font-size: 19px;
+  margin: 15px auto 30px;
+  max-width: 650px;
+}
+.button {
+  display: inline-block;
+  background: #d4af37;
+  color: #000;
+  padding: 14px 28px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: bold;
+}
+.button:hover {
+  background: #f0d477;
+}
+section {
+  padding: 65px 6%;
+  max-width: 1400px;
+  margin: auto;
+}
+h2 {
+  text-align: center;
+  color: #d4af37;
+  font-size: 30px;
+  margin-bottom: 30px;
+}
+.categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 25px;
+}
+.card {
+  background: #161616;
+  border: 1px solid #40351d;
+  border-radius: 12px;
+  padding: 40px 25px;
+  text-align: center;
+}
+.card:hover {
+  border-color: #d4af37;
+}
+.symbol {
+  font-size: 55px;
+  margin-bottom: 15px;
+}
+.card h3 {
+  color: #d4af37;
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+.card p {
+  color: #bcbcbc;
+}
+.about {
+  text-align: center;
+  max-width: 800px;
+}
+.about p {
+  color: #cccccc;
+}
+.contact {
+  text-align: center;
+}
+.contact p {
+  margin-bottom: 25px;
+  color: #cccccc;
+}
+footer {
+  border-top: 1px solid #40351d;
+  background: #111;
+  text-align: center;
+  padding: 30px 20px;
+  color: #999;
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">LUKAS TCG</div>
+  <nav>
+    <a href="#start">Startseite</a>
+    <a href="#karten">Sammelkarten</a>
+    <a href="#ueber">Über mich</a>
+    <a href="#kontakt">Kontakt</a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero" id="start">
+    <h1>LUKAS TCG</h1>
+    <p>Deine Karten. Deine Sammlung.
+    Deine Community.</p>
+    <a class="button" href="#karten">
+      Pokémon TCG entdecken
+    </a>
+  </div>
+
+  <section id="karten">
+    <h2>Die Welt der Sammelkarten</h2>
+    <div class="categories">
+      <article class="card">
+        <div class="symbol">🃏</div>
+        <h3>Einzelkarten</h3>
+        <p>Von besonderen Sammlerstücken
+        bis zu modernen Pokémon-Karten.</p>
+      </article>
+      <article class="card">
+        <div class="symbol">📦</div>
+        <h3>Sealed-Produkte</h3>
+        <p>Booster, Displays und
+        originalverpackte Sammelprodukte.</p>
+      </article>
+      <article class="card">
+        <div class="symbol">⭐</div>
+        <h3>Highlights</h3>
+        <p>Besondere Karten und spannende
+        Einblicke in die Pokémon-Welt.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="about" id="ueber">
+    <h2>Über Lukas TCG</h2>
+    <p>Willkommen bei Lukas TCG!
+    Hier dreht sich alles um Pokémon,
+    Sammelkarten und die Leidenschaft
+    für das Sammeln. Gemeinsam mit meiner
+    Community teile ich die Begeisterung
+    für das Pokémon Trading Card Game.</p>
+  </section>
+
+  <section class="contact" id="kontakt">
+    <h2>Werde Teil der Community</h2>
+    <p>Folge mir auf Instagram und entdecke
+    meine aktuellen Beiträge.</p>
+    <a class="button"
+       href="https://www.instagram.com/lukas.tcg/"
+       target="_blank"
+       rel="noopener noreferrer">
+       Instagram – @lukas.tcg
+    </a>
+  </section>
+</main>
+
+<footer>
+  <p>© Lukas TCG</p>
+  <p>Unabhängige Pokémon-TCG-Community.
+  Keine offizielle Verbindung zu Pokémon.</p>
+</footer>
+
+</body>
+</html>
