@@ -173,6 +173,25 @@ min="0" step="1" required>
 
 </div>
 
+<section id="sealedShipping" hidden>
+<h3>Versanddaten für Sealed-Produkte</h3>
+<p class="muted">Maße und Gewicht des Produkts inklusive Originalverpackung, ohne äußeren Versandkarton.</p>
+<div class="grid">
+<label>Gewicht (g)
+<input name="weight_grams" type="number" min="1" max="100000" step="1" disabled>
+</label>
+<label>Länge (mm)
+<input name="length_mm" type="number" min="1" max="100000" step="1" disabled>
+</label>
+<label>Breite (mm)
+<input name="width_mm" type="number" min="1" max="100000" step="1" disabled>
+</label>
+<label>Höhe (mm)
+<input name="height_mm" type="number" min="1" max="100000" step="1" disabled>
+</label>
+</div>
+</section>
+
 <label>Beschreibung
 <textarea name="description"></textarea>
 </label>
@@ -204,6 +223,17 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 
 const $ = id => document.getElementById(id);
 const form = $('productForm');
+const sealedFields = ['weight_grams','length_mm','width_mm','height_mm'];
+function syncSealedFields() {
+  const sealed = form.elements.namedItem('category').value === 'Sealed';
+  $('sealedShipping').hidden = !sealed;
+  for (const key of sealedFields) {
+    const input = form.elements.namedItem(key);
+    input.disabled = !sealed;
+    input.required = sealed;
+  }
+}
+form.elements.namedItem('category').addEventListener('change', syncSealedFields);
 
 let products = [];
 let editing = null;
@@ -740,7 +770,8 @@ for (const k of [
 'condition',
 'description',
 'stock',
-'active'
+'active',
+...sealedFields
 ]) {
 
 if (p) {
@@ -760,6 +791,7 @@ form.elements.namedItem('stock').value = '1';
 
 }
 
+syncSealedFields();
 $('editMessage').textContent = '';
 $('editor').hidden = false;
 
@@ -799,6 +831,15 @@ form.onsubmit = async e => {
 e.preventDefault();
 
 const p = Object.fromEntries(new FormData(form));
+if (p.category === 'Sealed') {
+  for (const key of sealedFields) {
+    p[key] = Number(p[key]);
+    if (!Number.isSafeInteger(p[key]) || p[key] < 1 || p[key] > 100000) {
+      $('editMessage').textContent = 'Bitte vollständige, gültige Versanddaten eingeben.';
+      return;
+    }
+  }
+}
 const raw = p.price.trim().replace(',', '.');
 
 if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
