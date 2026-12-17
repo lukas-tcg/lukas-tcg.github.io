@@ -405,6 +405,9 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 @media(max-width:380px){.checkout-fields{grid-template-columns:1fr}}
 #cartToast{position:fixed;top:16px;right:16px;z-index:100;max-width:calc(100vw - 32px);width:340px;padding:14px 18px;background:#18251b;border:1px solid #64936a;border-radius:10px;color:#e5f5e7;box-shadow:0 6px 24px #0008;pointer-events:none;overflow-wrap:anywhere}
 #cartToast:empty{display:none}
+#cartButton.cart-pulse{animation:cartPulse .6s ease-out}
+@keyframes cartPulse{0%,100%{transform:scale(1);box-shadow:none}35%{transform:scale(1.055);background:#f5d875;box-shadow:0 0 18px 4px #d4af3780}}
+@media(prefers-reduced-motion:reduce){#cartButton.cart-pulse{animation:cartGlow .6s ease-out}@keyframes cartGlow{0%,100%{box-shadow:none}35%{box-shadow:0 0 12px 3px #d4af3780;background:#f5d875}}}
 #cartDialog .continue-shopping{width:100%;margin-top:10px}
 #checkoutButton{width:100%}
 </style>
@@ -431,7 +434,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
     <a href="#ankauf">Ankauf</a>
     <a href="#community">Über mich</a>
   </nav>
-  <button class="btn" onclick="openCart()">
+  <button id="cartButton" class="btn" onclick="openCart()">
     🛒 Warenkorb (<span id="count">0</span>)
   </button>
 </div>
@@ -718,6 +721,7 @@ function setCategory(category){
   document.getElementById("shop").scrollIntoView();
 }
 
+document.getElementById('cartButton').addEventListener('animationend',function(){this.classList.remove('cart-pulse');});
 let cartToastTimer;
 function showCartToast(message){
   const toast = document.getElementById('cartToast');
@@ -734,7 +738,12 @@ function addToCart(id){
   }
   cart[id] = Math.min(p.stock,(cart[id] || 0)+1);
   updateCart();
-  showCartToast('✓ Zum Warenkorb hinzugefügt: ' + p.name);
+  clearTimeout(cartToastTimer);
+  document.getElementById('cartToast').textContent='';
+  const button=document.getElementById('cartButton');
+  button.classList.remove('cart-pulse');
+  void button.offsetWidth;
+  button.classList.add('cart-pulse');
 }
 
 function changeQty(id,change){
