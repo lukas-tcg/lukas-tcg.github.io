@@ -403,6 +403,10 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 #checkoutSubmit,#checkoutButton{width:100%}#checkoutStatus{overflow-wrap:anywhere}
 @media(max-width:750px){.checkout-layout{grid-template-columns:1fr;gap:12px}.checkout-panel{padding:12px}}
 @media(max-width:380px){.checkout-fields{grid-template-columns:1fr}}
+#cartToast{position:fixed;top:16px;right:16px;z-index:100;max-width:calc(100vw - 32px);width:340px;padding:14px 18px;background:#18251b;border:1px solid #64936a;border-radius:10px;color:#e5f5e7;box-shadow:0 6px 24px #0008;pointer-events:none;overflow-wrap:anywhere}
+#cartToast:empty{display:none}
+#cartDialog .continue-shopping{width:100%;margin-top:10px}
+#checkoutButton{width:100%}
 </style>
 </head>
 <body>
@@ -558,6 +562,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <p>Keine offizielle Verbindung zu Pokémon.</p>
 </footer>
 
+<div id="cartToast" role="status" aria-live="polite" aria-atomic="true"></div>
 <dialog id="cartDialog">
   <div class="cart-head">
     <h2>Warenkorb</h2>
@@ -570,6 +575,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <div id="shippingBox" class="shipping-box" aria-live="polite" hidden></div>
   <div class="total" id="total"></div>
   <button class="btn" id="checkoutButton" disabled onclick="openCheckout()">Zur Kasse</button>
+  <button type="button" class="btn-outline continue-shopping" onclick="document.getElementById('cartDialog').close()">← Weiter shoppen</button>
   <p class="details">Versand nur innerhalb Deutschlands. Versandberechnung im Testbetrieb. Bestellungen und Zahlungen sind noch nicht möglich.</p>
 </dialog>
 
@@ -712,12 +718,23 @@ function setCategory(category){
   document.getElementById("shop").scrollIntoView();
 }
 
+let cartToastTimer;
+function showCartToast(message){
+  const toast = document.getElementById('cartToast');
+  clearTimeout(cartToastTimer);
+  toast.textContent = message;
+  cartToastTimer = setTimeout(()=>{toast.textContent='';}, 2500);
+}
 function addToCart(id){
   const p = products.find(p => p.id === id);
   if(!p || p.stock <= 0) return;
+  if ((cart[id] || 0) >= p.stock) {
+    showCartToast('Maximal verfügbare Menge bereits im Warenkorb: ' + p.name);
+    return;
+  }
   cart[id] = Math.min(p.stock,(cart[id] || 0)+1);
   updateCart();
-  openCart();
+  showCartToast('✓ Zum Warenkorb hinzugefügt: ' + p.name);
 }
 
 function changeQty(id,change){
@@ -828,6 +845,8 @@ async function refreshShipping(localSubtotal){
 }
 
 function openCart(){
+  clearTimeout(cartToastTimer);
+  document.getElementById("cartToast").textContent="";
   updateCart();
   const dialog=document.getElementById("cartDialog");
   if(!dialog.open) dialog.showModal();
