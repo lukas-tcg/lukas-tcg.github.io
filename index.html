@@ -383,6 +383,26 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 .shipping-option span{flex:1}.shipping-option small{display:block;color:var(--muted)}
 .shipping-summary{display:flex;justify-content:space-between;gap:12px;margin:8px 0}
 .shipping-error{color:#f2b5a7}.shipping-retry{margin-top:8px}
+[hidden]{display:none!important}
+#checkoutDialog{width:min(980px,96vw);max-height:92dvh;overflow:auto;scrollbar-color:#77622b #151515}
+#cartDialog{scrollbar-color:#77622b #151515}
+.checkout-layout{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}
+.checkout-panel{min-width:0;border:1px solid var(--border);border-radius:12px;padding:18px;background:#111}
+.checkout-panel h3{color:var(--gold);margin:12px 0}
+.checkout-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.checkout-fields label{min-width:0;font-size:14px;display:block}
+.checkout-fields .wide{grid-column:1/-1}
+.checkout-fields input,.checkout-fields textarea{display:block;width:100%;min-width:0;margin-top:5px;background:#202020;color:white;border:1px solid #555;border-radius:6px;padding:11px;font:inherit;font-size:16px}
+.checkout-fields textarea{resize:vertical}
+.checkout-pay{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:8px;padding:12px;margin:8px 0;cursor:pointer}
+.checkout-pay input{min-width:0;flex:none;accent-color:var(--gold)}
+.checkout-pay:has(input:checked){border-color:var(--gold)}
+.checkout-item{display:flex;gap:12px;align-items:center;border-bottom:1px solid #333;padding:12px 0;overflow-wrap:anywhere}
+.checkout-item img,.checkout-thumb{width:55px;height:70px;object-fit:contain;background:#222;border-radius:6px;flex:none}
+.checkout-thumb{display:grid;place-items:center}.checkout-item div{flex:1;min-width:0}
+#checkoutSubmit,#checkoutButton{width:100%}#checkoutStatus{overflow-wrap:anywhere}
+@media(max-width:750px){.checkout-layout{grid-template-columns:1fr;gap:12px}.checkout-panel{padding:12px}}
+@media(max-width:380px){.checkout-fields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -474,7 +494,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <p class="subtitle">Entdecke deine nächsten Lieblingskarten.</p>
   <div class="demo">
     Shop im Aufbau: Produkte und Preise werden aus der Datenbank geladen.
-    Bestellungen sind noch nicht möglich.
+    Die Kasse befindet sich im Testbetrieb. Echte Bestellungen und Zahlungen sind noch nicht möglich.
   </div>
   <div class="filters">
     <input id="search" placeholder="🔍 Karte oder Produkt suchen..."
@@ -549,12 +569,43 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <div class="shipping-summary" id="subtotal"></div>
   <div id="shippingBox" class="shipping-box" aria-live="polite" hidden></div>
   <div class="total" id="total"></div>
-  <button class="disabled" disabled>
-    Bestellfunktion folgt
-  </button>
+  <button class="btn" id="checkoutButton" disabled onclick="openCheckout()">Zur Kasse</button>
   <p class="details">Versand nur innerhalb Deutschlands. Versandberechnung im Testbetrieb. Bestellungen und Zahlungen sind noch nicht möglich.</p>
 </dialog>
 
+<dialog id="checkoutDialog" aria-labelledby="checkoutTitle">
+<div class="cart-head"><h2 id="checkoutTitle">Zur Kasse</h2><button type="button" class="close" id="checkoutClose" aria-label="Schließen">×</button></div>
+<p class="demo">Testmodus – bitte ausschließlich erfundene Kundendaten verwenden. Keine echte Zahlung.</p>
+<form id="checkoutForm">
+<div class="checkout-layout">
+<div class="checkout-panel">
+<h3>01 · Kontaktdaten</h3>
+<div class="checkout-fields">
+<label class="wide">E-Mail-Adresse *<input name="email" type="email" maxlength="254" required placeholder="max@example.invalid" autocomplete="off"></label>
+</div>
+<h3>02 · Lieferanschrift</h3>
+<div class="checkout-fields">
+<label>Vorname *<input name="first_name" required maxlength="80" autocomplete="off"></label>
+<label>Nachname *<input name="last_name" required maxlength="80" autocomplete="off"></label>
+<label>Straße *<input name="street" required maxlength="120" autocomplete="off"></label>
+<label>Hausnummer *<input name="house_number" required maxlength="20" autocomplete="off"></label>
+<label class="wide">Adresszusatz (optional)<input name="address_extra" maxlength="120" placeholder="Hinterhaus, 2. OG, c/o Müller" autocomplete="off"></label>
+<label>Postleitzahl *<input name="postal_code" required maxlength="5" pattern="[0-9]{5}" inputmode="numeric" autocomplete="off"></label>
+<label>Ort *<input name="city" required maxlength="100" autocomplete="off"></label>
+<label class="wide">Land<input value="Deutschland" readonly></label>
+<label class="wide">Liefer- und Bestellhinweise (optional)<textarea name="note" rows="3" maxlength="500" placeholder="Der Eingang befindet sich hinten im Hof. Bitte bei Müller klingeln."></textarea></label>
+</div><p class="details">Maximal 500 Zeichen. Keine Zugangscodes angeben. Hinweise werden nicht automatisch an den Versanddienstleister übertragen.</p>
+<h3>03 · Zahlungsart</h3>
+<label class="checkout-pay"><input type="radio" name="payment_method" value="paypal" required checked><span><strong>PayPal</strong><br><small>Später direkt online bezahlen</small></span></label>
+<label class="checkout-pay"><input type="radio" name="payment_method" value="bank_transfer" required><span><strong>Banküberweisung (Vorkasse)</strong><br><small>Später Bankverbindung direkt nach Bestellung</small></span></label>
+</div>
+<div class="checkout-panel"><h3>04 · Deine Bestellung</h3><div id="checkoutItems"></div><h3>Versandart</h3><div id="checkoutRates"></div><div id="checkoutSubtotal" class="shipping-summary"></div><div id="checkoutShipping" class="shipping-summary"></div><div id="checkoutTotal" class="total"></div>
+<p class="details">Versand nur innerhalb Deutschlands. Dies ist eine unverbindliche Testbestellung ohne Zahlung und ohne Lagerreservierung.</p>
+<button class="btn" id="checkoutSubmit" type="submit">Testbestellung absenden</button><p id="checkoutStatus" role="status" aria-live="polite"></p>
+<button class="btn-outline" type="button" id="checkoutBack">Zurück zum Warenkorb</button></div>
+</div></form>
+<div id="checkoutSuccess" hidden><h3 class="gold">Testbestellung gespeichert!</h3><p id="checkoutReceipt"></p><p>Es wurde keine Zahlung ausgelöst.</p><button class="btn" id="checkoutDone">Weiter zum Shop</button></div>
+</dialog>
 <script>
 let products = [];
 let cart = {};
@@ -562,6 +613,10 @@ let loadState = "loading";
 let shippingRequest = 0;
 let shippingController = null;
 let shippingPreference = false;
+let checkoutQuote = null;
+let checkoutRate = null;
+let checkoutAttempt = null;
+let checkoutBusy = false;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function imageUrl(value) {
   if (!value) return "";
@@ -707,6 +762,8 @@ function updateCart(){
 }
 
 async function refreshShipping(localSubtotal){
+  checkoutQuote = null; checkoutRate = null;
+  document.getElementById("checkoutButton").disabled = true;
   const requestId = ++shippingRequest;
   if(shippingController) shippingController.abort();
   const box = document.getElementById('shippingBox');
@@ -733,6 +790,8 @@ async function refreshShipping(localSubtotal){
     if(requestId !== shippingRequest) return;
     if(!response.ok) throw new Error(typeof data.error==='string'?data.error:'Versandberechnung fehlgeschlagen.');
     if(!Number.isSafeInteger(data.subtotal_cents)||data.subtotal_cents<0||!Array.isArray(data.options)||!data.options.length||!data.options.every(o=>typeof o.code==='string'&&typeof o.name==='string'&&typeof o.carrier==='string'&&typeof o.tracked==='boolean'&&Number.isSafeInteger(o.price_cents)&&o.price_cents>=0&&Number.isSafeInteger(o.total_cents)&&o.total_cents===data.subtotal_cents+o.price_cents)) throw new Error('Ungültige Versanddaten.');
+    if(data.subtotal_cents !== localSubtotal) throw new Error('Preise haben sich geändert. Bitte Seite neu laden.');
+    checkoutQuote = {items, data};
     subtotal.textContent='Zwischensumme: '+money(data.subtotal_cents);
     box.replaceChildren();
     const heading=document.createElement('strong');
@@ -741,6 +800,8 @@ async function refreshShipping(localSubtotal){
     const summary=document.createElement('div');
     summary.className='shipping-summary';
     function selectRate(rate){
+      checkoutRate = rate;
+      document.getElementById('checkoutButton').disabled = false;
       summary.textContent='Zzgl. Versand: '+money(rate.price_cents);
       total.textContent='Gesamtbetrag: '+money(rate.total_cents);
     }
@@ -772,6 +833,59 @@ function openCart(){
   if(!dialog.open) dialog.showModal();
 }
 
+const checkout = document.getElementById('checkoutDialog');
+const checkoutForm = document.getElementById('checkoutForm');
+const checkoutStatus = document.getElementById('checkoutStatus');
+function checkoutTotals(){
+  document.getElementById('checkoutSubtotal').textContent='Zwischensumme: '+money(checkoutQuote.data.subtotal_cents);
+  document.getElementById('checkoutShipping').textContent='Versand: '+money(checkoutRate.price_cents);
+  document.getElementById('checkoutTotal').textContent='Gesamtbetrag: '+money(checkoutRate.total_cents);
+}
+function openCheckout(){
+  if(!checkoutQuote || !checkoutRate || checkoutBusy) return;
+  document.getElementById('checkoutSuccess').hidden=true;
+  checkoutForm.hidden=false;
+  checkoutStatus.textContent='';
+  document.getElementById('checkoutItems').innerHTML=checkoutQuote.items.map(i=>{
+    const p=products.find(p=>p.id===i.id);
+    return `<div class="checkout-item">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:`<span class="checkout-thumb">${p.icon}</span>`}<div><strong>${esc(p.name)}</strong><div class="details">${i.quantity} Stück · ${esc(p.details)}</div></div><strong>${money(p.price*i.quantity)}</strong></div>`;
+  }).join('');
+  const rates=document.getElementById('checkoutRates'); rates.replaceChildren();
+  for(const rate of checkoutQuote.data.options){
+    const label=document.createElement('label');label.className='shipping-option';
+    const radio=document.createElement('input');radio.type='radio';radio.name='checkoutShippingRate';radio.value=rate.code;radio.checked=rate.code===checkoutRate.code;
+    radio.onchange=()=>{if(radio.checked){checkoutRate=rate;shippingPreference=rate.tracked;checkoutTotals();}};
+    const name=document.createElement('span');name.textContent=rate.name+' · '+rate.carrier;
+    const price=document.createElement('strong');price.textContent=money(rate.price_cents);label.append(radio,name,price);rates.append(label);
+  }
+  checkoutTotals();document.getElementById('cartDialog').close();checkout.showModal();checkout.scrollTop=0;
+}
+function closeCheckout(back){if(checkoutBusy)return;checkout.close();if(back)openCart();}
+document.getElementById('checkoutClose').onclick=()=>closeCheckout(false);
+document.getElementById('checkoutBack').onclick=()=>closeCheckout(true);
+document.getElementById('checkoutDone').onclick=()=>closeCheckout(false);
+checkout.addEventListener('cancel',e=>{if(checkoutBusy)e.preventDefault();});
+checkoutForm.onsubmit=async e=>{
+  e.preventDefault();if(checkoutBusy||!checkoutQuote||!checkoutRate)return;
+  const f=Object.fromEntries(new FormData(checkoutForm));
+  const customer={first_name:f.first_name,last_name:f.last_name,email:f.email,street:f.street,house_number:f.house_number,address_extra:f.address_extra,postal_code:f.postal_code,city:f.city,country:'DE',note:f.note.replace(/[\r\n]+/g,' ')};
+  const payload={is_test:true,customer,payment_method:f.payment_method,shipping_code:checkoutRate.code,expected_total_cents:checkoutRate.total_cents,items:checkoutQuote.items};
+  const signature=JSON.stringify(payload);
+  if(checkoutAttempt && checkoutAttempt.uncertain && checkoutAttempt.signature!==signature){checkoutStatus.textContent='Vorherige Anfrage möglicherweise gespeichert. Bitte zuerst im Admin-Bereich prüfen.';return;}
+  if(!checkoutAttempt||checkoutAttempt.signature!==signature)checkoutAttempt={signature,id:crypto.randomUUID(),uncertain:false};
+  payload.request_id=checkoutAttempt.id;
+  checkoutBusy=true;checkoutStatus.textContent='Testbestellung wird gespeichert …';
+  const controls=[...checkoutForm.querySelectorAll('input,textarea,button')];controls.forEach(c=>c.disabled=true);document.getElementById('checkoutClose').disabled=true;
+  try{
+    const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json();
+    if(!r.ok||d.success!==true){checkoutAttempt.uncertain=r.status>=500&&r.status!==503||r.status===409&&/bereits verarbeitet/i.test(d.error||'');checkoutStatus.textContent=d.error||'Testbestellung fehlgeschlagen.';if(checkoutAttempt.uncertain)checkoutStatus.textContent+=' Bitte vor einer neuen Bestellung im Admin-Bereich prüfen.';return;}
+    if(d.is_test!==true||typeof d.order_number!=='string'||d.total_cents!==payload.expected_total_cents)throw new Error('Unerwartete Bestellantwort');
+    document.getElementById('checkoutReceipt').textContent='Bestellnummer: '+d.order_number+' · Gesamtbetrag: '+money(d.total_cents);
+    checkoutForm.reset();checkoutForm.hidden=true;document.getElementById('checkoutSuccess').hidden=false;checkoutAttempt=null;cart={};updateCart();checkout.scrollTop=0;
+  }catch(err){checkoutAttempt.uncertain=true;checkoutStatus.textContent='Antwort nicht verfügbar. Dieselbe Anfrage kann erneut versucht werden. Bitte vor einer neuen Bestellung den Bestellstatus prüfen.';}
+  finally{checkoutBusy=false;controls.forEach(c=>c.disabled=false);document.getElementById('checkoutClose').disabled=false;}
+};
 renderProducts();
 loadProducts();
 </script>
