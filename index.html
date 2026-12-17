@@ -587,7 +587,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 
 <dialog id="checkoutDialog" aria-labelledby="checkoutTitle">
 <div class="cart-head"><h2 id="checkoutTitle">Zur Kasse</h2><button type="button" class="close" id="checkoutClose" aria-label="Schließen">×</button></div>
-<p class="demo">Testmodus – bitte ausschließlich erfundene Kundendaten verwenden. Keine echte Zahlung.</p>
+<p class="demo">Testmodus – nur für angemeldete Administratoren. Bitte ausschließlich erfundene Kundendaten verwenden. Keine echte Zahlung.</p>
 <form id="checkoutForm">
 <div class="checkout-layout">
 <div class="checkout-panel">
@@ -908,9 +908,9 @@ checkoutForm.onsubmit=async e=>{
   checkoutBusy=true;checkoutStatus.textContent='Testbestellung wird gespeichert …';
   const controls=[...checkoutForm.querySelectorAll('input,textarea,button')];controls.forEach(c=>c.disabled=true);document.getElementById('checkoutClose').disabled=true;
   try{
-    const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const r=await fetch('/api/admin/test-orders',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json();
-    if(!r.ok||d.success!==true){checkoutAttempt.uncertain=r.status>=500&&r.status!==503||r.status===409&&/bereits verarbeitet/i.test(d.error||'');checkoutStatus.textContent=d.error||'Testbestellung fehlgeschlagen.';if(checkoutAttempt.uncertain)checkoutStatus.textContent+=' Bitte vor einer neuen Bestellung im Admin-Bereich prüfen.';return;}
+    if(!r.ok||d.success!==true){checkoutAttempt.uncertain=r.status>=500&&r.status!==503||r.status===409&&/bereits verarbeitet/i.test(d.error||'');checkoutStatus.textContent=r.status===401?'Bitte zuerst im Admin-Bereich anmelden.':(d.error||'Testbestellung fehlgeschlagen.');if(checkoutAttempt.uncertain)checkoutStatus.textContent+=' Bitte vor einer neuen Bestellung im Admin-Bereich prüfen.';return;}
     if(d.is_test!==true||typeof d.order_number!=='string'||d.total_cents!==payload.expected_total_cents)throw new Error('Unerwartete Bestellantwort');
     document.getElementById('checkoutReceipt').textContent='Bestellnummer: '+d.order_number+' · Gesamtbetrag: '+money(d.total_cents);
     checkoutForm.reset();checkoutForm.hidden=true;document.getElementById('checkoutSuccess').hidden=false;checkoutAttempt=null;cart={};updateCart();checkout.scrollTop=0;
