@@ -41,6 +41,23 @@ textarea{min-height:90px}
 .panel{padding:16px}
 main{padding:0 12px}
 }
+
+.admin-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:24px;align-items:start}
+.admin-nav{background:#151515;border:1px solid #393023;border-radius:14px;padding:14px;position:sticky;top:16px;display:flex;flex-direction:column;gap:6px}
+.admin-nav h3{margin:8px 10px 14px;font-size:16px}
+.admin-nav button{margin:0;text-align:left;background:transparent;color:#ddd;border:1px solid transparent;overflow-wrap:anywhere}
+.admin-nav button[aria-current="page"]{background:#d4af37;color:#111}
+.admin-nav button:hover:not([aria-current="page"]){background:#26221a;border-color:#393023}
+.admin-nav a{padding:14px 10px;font-size:14px}
+.admin-content{min-width:0}
+.admin-content h2{margin-top:0}
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.quick-grid button{margin:0;background:#151515;color:#d4af37;border:1px solid #393023;padding:24px;text-align:left;min-height:110px}
+.quick-grid button:hover{border-color:#d4af37;background:#201c13}
+.quick-grid strong{display:block;font-size:19px;margin-bottom:10px}
+.quick-grid span{display:block;color:#bbb;font-weight:normal;line-height:1.5}
+button:focus-visible,a:focus-visible{outline:2px solid #f5d875;outline-offset:3px}
+@media(max-width:800px){.admin-layout{grid-template-columns:minmax(0,1fr);gap:20px}.admin-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-nav h3,.admin-nav a{grid-column:1/-1}.admin-nav button{padding:12px 8px;font-size:14px}.grid,.quick-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}}
 </style>
 </head>
 
@@ -74,8 +91,29 @@ maxlength="1024" required>
 
 <section id="dashboard" hidden>
 
+<div class="admin-layout">
+<nav class="admin-nav" aria-label="Admin-Navigation">
+<h3>Shop-Verwaltung</h3>
+<button type="button" data-page="home">Dashboard</button>
+<button type="button" data-page="products">Produkte</button>
+<button type="button" data-page="orders">Bestellungen</button>
+<button type="button" data-page="shipping">Versandeinstellungen</button>
+<button type="button" data-page="settings">Einstellungen</button>
+<a href="/">Zum Onlineshop</a>
+</nav>
+<div class="admin-content">
+<section data-view="home">
 <h2>Willkommen, Lukas!</h2>
-
+<p class="muted">Was möchtest du heute verwalten?</p>
+<div class="quick-grid">
+<button type="button" data-page="products"><strong>Produkte</strong><span>Artikel, Bilder und Lagerbestand</span></button>
+<button type="button" data-page="orders"><strong>Bestellungen</strong><span>Bestellverwaltung</span></button>
+<button type="button" data-page="shipping"><strong>Versandeinstellungen</strong><span>Tarife und Versandgrenzen</span></button>
+<button type="button" data-page="settings"><strong>Einstellungen</strong><span>Weitere Shop-Einstellungen</span></button>
+</div>
+</section>
+<section data-view="products" hidden>
+<h2>Produkte &amp; Lagerbestand</h2>
 <div class="grid">
 <div class="panel">
 Produkte
@@ -103,17 +141,6 @@ Lagerbestand (alle)
 
 <p id="status" role="status"></p>
 </div>
-
-<section class="panel" id="shippingPanel">
-<h2>Versandeinstellungen</h2>
-<p class="muted">Versand innerhalb Deutschlands. Leere Grenzen bedeuten keine zusätzliche Grenze. Technische Verpackungsgrenzen gelten weiterhin.</p>
-<button type="button" id="shippingLoad">Versandtarife laden / aktualisieren</button>
-<form id="shippingForm" hidden>
-<div id="shippingRows"></div>
-<button id="shippingSave">Versandeinstellungen speichern</button>
-</form>
-<p id="shippingStatus" role="status"></p>
-</section>
 
 <section id="editor" class="panel" hidden>
 
@@ -214,8 +241,30 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <div id="products"></div>
 </section>
 
-<a href="/">Zum Onlineshop</a>
+</section>
+<section data-view="orders" hidden>
+<h2>Bestellungen</h2>
+<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Dieser Bereich wird im nächsten Schritt mit der Bestelldatenbank verbunden. Gespeicherte Testbestellungen bleiben erhalten.</p></div>
+</section>
+<section data-view="shipping" hidden>
+<section class="panel" id="shippingPanel">
+<h2>Versandeinstellungen</h2>
+<p class="muted">Versand innerhalb Deutschlands. Leere Grenzen bedeuten keine zusätzliche Grenze. Technische Verpackungsgrenzen gelten weiterhin.</p>
+<button type="button" id="shippingLoad">Versandtarife laden / aktualisieren</button>
+<form id="shippingForm" hidden>
+<div id="shippingRows"></div>
+<button id="shippingSave">Versandeinstellungen speichern</button>
+</form>
+<p id="shippingStatus" role="status"></p>
+</section>
 
+</section>
+<section data-view="settings" hidden>
+<h2>Einstellungen</h2>
+<div class="panel"><p class="muted">Hier ist Platz für weitere Shop-Einstellungen. Noch keine zusätzlichen Einstellungen verfügbar.</p></div>
+</section>
+</div>
+</div>
 </section>
 </main>
 
@@ -278,6 +327,7 @@ return d;
 }
 
 function showLogin(msg = '') {
+ selectPage('home');
 clearShipping();
 
 $('dashboard').hidden = true;
@@ -714,7 +764,7 @@ $('loginPanel').hidden = true;
 $('dashboard').hidden = false;
 
 report('Produkte geladen.', true);
-loadShipping();
+selectPage('home');
 
 }
 
@@ -1015,6 +1065,24 @@ $('shippingForm').onsubmit=async e=>{
  }catch(e){if(version===shippingVersion){if(e.status===401)showLogin(e.message);else shippingMessage(e.message);}}
  finally{$('shippingSave').disabled=false;$('shippingLoad').disabled=false;}
 };
+
+
+function selectPage(page) {
+  const views = document.querySelectorAll('[data-view]');
+  if (!Array.from(views).some(v => v.dataset.view === page)) return;
+  for (const view of views) view.hidden = view.dataset.view !== page;
+  for (const button of document.querySelectorAll('.admin-nav [data-page]')) {
+    if (button.dataset.page === page) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  if (page === 'shipping' && $('shippingForm').hidden && !$('shippingLoad').disabled) loadShipping();
+}
+for (const button of document.querySelectorAll('[data-page]')) {
+  button.addEventListener('click', () => {
+    selectPage(button.dataset.page);
+    window.scrollTo(0,0);
+  });
+}
 
 enter().catch(e => {
 
