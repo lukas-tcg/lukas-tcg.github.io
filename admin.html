@@ -202,10 +202,35 @@ a { color: var(--gold); }
 </main>
 
 <script>
+
+<script>
 const form = document.getElementById("loginForm");
 const message = document.getElementById("loginMessage");
 const button = document.getElementById("loginButton");
 const passwordInput = document.getElementById("password");
+const loginPanel = document.getElementById("loginPanel");
+const dashboard = document.getElementById("dashboard");
+
+async function checkSession() {
+  const response = await fetch("/api/admin/products", {
+    credentials: "same-origin",
+    cache: "no-store"
+  });
+
+  if (response.status === 401) {
+    loginPanel.hidden = false;
+    dashboard.hidden = true;
+    return false;
+  }
+
+  if (!response.ok) {
+    throw new Error("Produkt-API: HTTP " + response.status);
+  }
+
+  loginPanel.hidden = true;
+  dashboard.hidden = false;
+  return true;
+}
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -229,22 +254,38 @@ form.addEventListener("submit", async (event) => {
     const data = await response.json();
 
     if (response.ok && data.success === true) {
-      document.getElementById("loginPanel").hidden = true;
-      document.getElementById("dashboard").hidden = false;
+      const valid = await checkSession();
+
+      if (!valid) {
+        message.textContent =
+          "Passwort korrekt, aber Sitzung wird nicht erkannt.";
+      }
     } else {
       message.textContent =
         data.error || "Anmeldung fehlgeschlagen.";
     }
 
-  } catch {
-    message.textContent =
-      "Verbindungsfehler. Bitte erneut versuchen.";
+  } catch (error) {
+    message.textContent = error.message ||
+      "Verbindungsfehler.";
   } finally {
     passwordInput.value = "";
     button.disabled = false;
     button.textContent = "Anmelden";
   }
 });
+
+checkSession().catch(error => {
+  message.textContent = error.message;
+});
+</script>
+
+
+
+
+
+  
+
 </script>
 
 </body>
