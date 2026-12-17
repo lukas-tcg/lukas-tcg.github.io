@@ -4,149 +4,644 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lukas TCG | Pokémon Sammelkarten</title>
+<title>LUKAS_TCG | Sammelkarten Shop</title>
 <style>
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+:root {
+  --gold: #d4af37;
+  --bg: #090909;
+  --panel: #151515;
+  --muted: #aaaaaa;
+  --border: #393023;
 }
-html {
-  scroll-behavior: smooth;
-}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
-  background: #0a0a0a;
-  color: #ffffff;
+  margin: 0;
+  background: var(--bg);
+  color: #fff;
   font-family: Arial, sans-serif;
   line-height: 1.6;
 }
-header {
-  background: #111111;
-  border-bottom: 1px solid #c9a54e;
-  padding: 22px 6%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-.logo {
-  font-size: 28px;
+button, input, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+.notice {
+  background: var(--gold);
+  color: #111;
+  text-align: center;
+  font-size: 13px;
   font-weight: bold;
-  letter-spacing: 3px;
-  color: #d4af37;
+  padding: 8px;
+}
+header {
+  background: #101010;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.header-inner {
+  max-width: 1450px;
+  margin: auto;
+  padding: 10px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand img {
+  width: 65px;
+  height: 65px;
+  object-fit: contain;
+}
+.brand strong {
+  color: var(--gold);
+  font-size: 23px;
+  letter-spacing: 1px;
+}
+.brand small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 2px;
 }
 nav {
   display: flex;
-  gap: 20px;
+  gap: 22px;
   flex-wrap: wrap;
-}
-nav a {
-  color: white;
-  text-decoration: none;
   font-size: 14px;
 }
-nav a:hover {
-  color: #d4af37;
+nav a:hover { color: var(--gold); }
+.btn {
+  background: var(--gold);
+  color: #090909;
+  border: none;
+  border-radius: 6px;
+  padding: 13px 22px;
+  font-weight: bold;
+  display: inline-block;
+}
+.btn:hover { background: #f0cf69; }
+.btn-outline {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: 12px 22px;
+  font-weight: bold;
+  display: inline-block;
 }
 .hero {
-  text-align: center;
-  padding: 110px 20px;
-  background: radial-gradient(ellipse at top, #332914, #0a0a0a 70%);
+  background: radial-gradient(ellipse at 75% 50%,
+  #3a2910, #0b0b0b 65%);
+  border-bottom: 1px solid var(--border);
 }
-.hero h1 {
-  font-size: clamp(42px, 8vw, 85px);
-  color: #d4af37;
-  letter-spacing: 5px;
-}
-.hero p {
-  color: #cccccc;
-  font-size: 19px;
-  margin: 15px auto 30px;
-  max-width: 650px;
-}
-.button {
-  display: inline-block;
-  background: #d4af37;
-  color: #000;
-  padding: 14px 28px;
-  border-radius: 6px;
-  text-decoration: none;
-  font-weight: bold;
-}
-.button:hover {
-  background: #f0d477;
-}
-section {
-  padding: 65px 6%;
+.hero-inner {
   max-width: 1400px;
   margin: auto;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+  padding: 65px 6%;
+  gap: 35px;
+}
+.eyebrow {
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 4px;
+}
+h1 {
+  font-size: clamp(36px, 5vw, 72px);
+  line-height: 1.08;
+  margin: 18px 0;
+}
+.gold { color: var(--gold); }
+.hero p {
+  color: #c4c4c4;
+  max-width: 560px;
+  font-size: 18px;
+}
+.hero img {
+  width: 100%;
+  max-width: 460px;
+  justify-self: center;
+  border-radius: 20px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 25px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #111;
+  border-bottom: 1px solid var(--border);
+  padding: 25px 5%;
+  text-align: center;
+  gap: 15px;
+}
+.stats strong {
+  display: block;
+  font-size: 28px;
+  color: var(--gold);
+}
+.stats span {
+  color: #bbb;
+  font-size: 13px;
+}
+.stats-note {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #999;
+}
+section {
+  max-width: 1400px;
+  margin: auto;
+  padding: 55px 5%;
 }
 h2 {
-  text-align: center;
-  color: #d4af37;
-  font-size: 30px;
-  margin-bottom: 30px;
+  font-size: 32px;
+  margin: 0 0 10px;
+}
+.subtitle {
+  color: var(--muted);
+  margin-bottom: 25px;
 }
 .categories {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 25px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
 }
-.card {
-  background: #161616;
-  border: 1px solid #40351d;
+.category {
+  background: linear-gradient(135deg,#211b10,#111);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 40px 25px;
+  padding: 30px 20px;
+  color: white;
   text-align: center;
 }
-.card:hover {
-  border-color: #d4af37;
+.category:hover { border-color: var(--gold); }
+.category span {
+  display: block;
+  font-size: 44px;
 }
-.symbol {
-  font-size: 55px;
-  margin-bottom: 15px;
+.category strong {
+  display: block;
+  font-size: 21px;
+  color: var(--gold);
 }
-.card h3 {
-  color: #d4af37;
-  font-size: 24px;
-  margin-bottom: 10px;
+.filters {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 25px 0;
 }
-.card p {
-  color: #bcbcbc;
+input, select {
+  background: #171717;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 12px;
+  color: white;
 }
-.about {
+input { flex: 1; min-width: 200px; }
+.products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
+  gap: 20px;
+}
+.product {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.product:hover { border-color: var(--gold); }
+.product-image {
+  height: 220px;
+  background: radial-gradient(#322712,#101010);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 60px;
+}
+.product-image small {
+  font-size: 12px;
+  color: #bbb;
+}
+.product-info { padding: 20px; }
+.product-info h3 {
+  margin: 8px 0;
+  font-size: 18px;
+}
+.tag {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.details {
+  color: var(--muted);
+  font-size: 13px;
+}
+.price {
+  color: var(--gold);
+  font-size: 25px;
+  font-weight: bold;
+  margin: 15px 0;
+}
+.product .btn { width: 100%; }
+.demo {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  color: #e0c779;
+  background: #211b10;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.community {
   text-align: center;
-  max-width: 800px;
-}
-.about p {
-  color: #cccccc;
-}
-.contact {
-  text-align: center;
-}
-.contact p {
-  margin-bottom: 25px;
-  color: #cccccc;
+  background: #141414;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 footer {
-  border-top: 1px solid #40351d;
-  background: #111;
+  padding: 35px 5%;
   text-align: center;
-  padding: 30px 20px;
-  color: #999;
+  color: #aaa;
   font-size: 13px;
+}
+footer a { color: var(--gold); }
+dialog {
+  background: #151515;
+  color: white;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  width: min(460px, 94vw);
+  max-height: 90vh;
+  padding: 25px;
+}
+dialog::backdrop {
+  background: rgba(0,0,0,.8);
+}
+.cart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.close {
+  background: transparent;
+  color: white;
+  border: none;
+  font-size: 28px;
+}
+.cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #333;
+  padding: 15px 0;
+}
+.qty {
+  background: #292929;
+  border: 1px solid #555;
+  color: white;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+.total {
+  font-size: 24px;
+  color: var(--gold);
+  font-weight: bold;
+  margin: 20px 0;
+}
+.disabled {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  background: #333;
+  color: #aaa;
+  border-radius: 6px;
+  cursor: not-allowed;
+}
+@media(max-width:750px) {
+  .hero-inner {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 40px 5%;
+  }
+  .hero img { max-width: 300px; }
+  .actions { justify-content: center; }
+  .stats { grid-template-columns: repeat(2,1fr); }
+  .categories { grid-template-columns: 1fr; }
+  nav { gap: 12px; }
+  .header-inner { justify-content: center; }
+  .brand strong { font-size: 19px; }
+  .brand img { width: 50px; height: 50px; }
 }
 </style>
 </head>
 <body>
 
+<div class="notice">
+  LUKAS_TCG – Unser Onlineshop entsteht!
+</div>
+
 <header>
-  <div class="logo">LUKAS TCG</div>
+<div class="header-inner">
+  <a class="brand" href="#start">
+    <img src="logo.png" alt="Lukas TCG Logo">
+    <div>
+      <strong>LUKAS_TCG</strong>
+      <small>SAMMELKARTEN SHOP</small>
+    </div>
+  </a>
   <nav>
     <a href="#start">Startseite</a>
-    <a href="#karten">Sammelkarten</a>
-    <a href="#ueber">Über mich</a>
+    <a href="#shop">Shop</a>
+    <a href="#kategorien">Kategorien</a>
+    <a href="#community">Über uns</a>
+  </nav>
+  <button class="btn" onclick="openCart()">
+    🛒 Warenkorb (<span id="count">0</span>)
+  </button>
+</div>
+</header>
+
+<main>
+<div class="hero" id="start">
+<div class="hero-inner">
+  <div>
+    <div class="eyebrow">VON SAMMLERN FÜR SAMMLER</div>
+    <h1>Deine Sammlung.<br>
+    <span class="gold">Deine Leidenschaft.</span></h1>
+    <p>Willkommen bei LUKAS_TCG.
+    Entdecke die Welt der Pokémon-Sammelkarten,
+    besondere Einzelkarten und Sealed-Produkte.</p>
+    <div class="actions">
+      <a href="#shop" class="btn">Shop entdecken</a>
+      <a href="https://www.whatnot.com/de-DE/user/lukas_tcg"
+      target="_blank" rel="noopener noreferrer"
+      class="btn-outline">Whatnot besuchen</a>
+    </div>
+  </div>
+  <img src="logo.png" alt="LUKAS_TCG Sammelkarten Shop">
+</div>
+</div>
+
+<div class="stats">
+  <div><strong>5.885</strong><span>Follower</span></div>
+  <div><strong>6.800</strong><span>Verkaufte Artikel</span></div>
+  <div><strong>5,0 ★</strong><span>Bewertung</span></div>
+  <div><strong>1.118</strong><span>Rezensionen</span></div>
+  <div class="stats-note">
+    Whatnot-Profilstatistiken – Stand 17.12.2026
+  </div>
+</div>
+
+<section id="kategorien">
+  <div class="eyebrow">ENTDECKE UNSERE WELT</div>
+  <h2>Shop-Kategorien</h2>
+  <p class="subtitle">Finde das Passende für deine Sammlung.</p>
+  <div class="categories">
+    <button class="category" onclick="setCategory('Einzelkarten')">
+      <span>🃏</span>
+      <strong>Einzelkarten</strong>
+      Pokémon Singles entdecken
+    </button>
+    <button class="category" onclick="setCategory('Sealed')">
+      <span>📦</span>
+      <strong>Sealed-Produkte</strong>
+      Booster und Displays
+    </button>
+    <button class="category" onclick="setCategory('Alle')">
+      <span>⭐</span>
+      <strong>Alle Produkte</strong>
+      Unsere gesamte Auswahl
+    </button>
+  </div>
+</section>
+
+<section id="shop">
+  <div class="eyebrow">LUKAS_TCG SHOP</div>
+  <h2>Unsere Produkte</h2>
+  <p class="subtitle">Entdecke deine nächsten Lieblingskarten.</p>
+  <div class="demo">
+    Vorschau: Alle Produkte und Preise sind Muster.
+    Bestellungen sind noch nicht möglich.
+  </div>
+  <div class="filters">
+    <input id="search" placeholder="🔍 Karte oder Produkt suchen..."
+    aria-label="Produktsuche" oninput="renderProducts()">
+    <select id="category" aria-label="Kategorie"
+    onchange="renderProducts()">
+      <option>Alle</option>
+      <option>Einzelkarten</option>
+      <option>Sealed</option>
+    </select>
+    <select id="sort" aria-label="Sortierung"
+    onchange="renderProducts()">
+      <option value="default">Standard</option>
+      <option value="asc">Preis aufsteigend</option>
+      <option value="desc">Preis absteigend</option>
+    </select>
+  </div>
+  <div id="products" class="products"></div>
+</section>
+
+<div class="community" id="community">
+<section>
+  <div class="eyebrow">UNSERE COMMUNITY</div>
+  <h2>Mehr als nur Sammelkarten.</h2>
+  <p class="subtitle">
+    Hey, Lukas hier! Einzelkarten, entspannte Runden
+    und die gemeinsame Leidenschaft für Pokémon.
+    Folge mir auch auf Instagram und Whatnot.
+  </p>
+  <div class="actions" style="justify-content:center">
+    <a class="btn"
+    href="https://www.instagram.com/lukas.tcg/"
+    target="_blank" rel="noopener noreferrer">
+      Instagram
+    </a>
+    <a class="btn-outline"
+    href="https://www.whatnot.com/de-DE/user/lukas_tcg"
+    target="_blank" rel="noopener noreferrer">
+      Whatnot
+    </a>
+  </div>
+</section>
+</div>
+</main>
+
+<footer>
+  <strong class="gold">LUKAS_TCG</strong>
+  <p>Unabhängiger Sammelkarten-Shop im Aufbau.</p>
+  <p>Impressum und Datenschutz werden vor
+  Verkaufsfreigabe ergänzt.</p>
+  <p>Keine offizielle Verbindung zu Pokémon.</p>
+</footer>
+
+<dialog id="cartDialog">
+  <div class="cart-head">
+    <h2>Warenkorb</h2>
+    <button class="close" aria-label="Schließen"
+    onclick="document.getElementById('cartDialog').close()">×</button>
+  </div>
+  <p class="demo">Demo-Warenkorb – keine echte Bestellung.</p>
+  <div id="cartItems"></div>
+  <div class="total" id="total"></div>
+  <button class="disabled" disabled>
+    Bestellfunktion folgt
+  </button>
+  <p class="details">Versandkosten und Zahlungsarten
+  werden vor dem Verkaufsstart eingerichtet.</p>
+</dialog>
+
+<script>
+const products = [
+  {id:1,name:"Glurak – Musterkarte",
+   category:"Einzelkarten",price:2490,
+   details:"Deutsch · Musterprodukt",icon:"🃏"},
+  {id:2,name:"Pikachu – Musterkarte",
+   category:"Einzelkarten",price:990,
+   details:"Deutsch · Musterprodukt",icon:"🃏"},
+  {id:3,name:"Evoli – Musterkarte",
+   category:"Einzelkarten",price:1490,
+   details:"Deutsch · Musterprodukt",icon:"🃏"},
+  {id:4,name:"Pokémon Booster – Muster",
+   category:"Sealed",price:499,
+   details:"Originalverpackt · Musterprodukt",icon:"📦"},
+  {id:5,name:"Pokémon Display – Muster",
+   category:"Sealed",price:12990,
+   details:"Originalverpackt · Musterprodukt",icon:"📦"},
+  {id:6,name:"Mewtu – Musterkarte",
+   category:"Einzelkarten",price:1990,
+   details:"Deutsch · Musterprodukt",icon:"🃏"}
+];
+
+let cart = {};
+try {
+  const saved = JSON.parse(localStorage.getItem("lukasDemoCart"));
+  if(saved && typeof saved === "object"){
+    products.forEach(p => {
+      const q = Number(saved[p.id]);
+      if(Number.isInteger(q) && q > 0 && q <= 99) cart[p.id] = q;
+    });
+  }
+} catch(e) {}
+
+function money(cents){
+  return (cents/100).toLocaleString("de-DE",{
+    style:"currency",currency:"EUR"
+  });
+}
+
+function renderProducts(){
+  const query = document.getElementById("search").value.toLowerCase();
+  const category = document.getElementById("category").value;
+  const sort = document.getElementById("sort").value;
+  let filtered = products.filter(p =>
+    p.name.toLowerCase().includes(query) &&
+    (category === "Alle" || p.category === category)
+  );
+  if(sort === "asc") filtered.sort((a,b)=>a.price-b.price);
+  if(sort === "desc") filtered.sort((a,b)=>b.price-a.price);
+  document.getElementById("products").innerHTML =
+    filtered.map(p=>`
+      <article class="product">
+        <div class="product-image">
+          ${p.icon}
+          <small>Produktbild folgt</small>
+        </div>
+        <div class="product-info">
+          <div class="tag">${p.category.toUpperCase()} · DEMO</div>
+          <h3>${p.name}</h3>
+          <div class="details">${p.details}</div>
+          <div class="price">${money(p.price)}</div>
+          <button class="btn" onclick="addToCart(${p.id})">
+            In den Demo-Warenkorb
+          </button>
+        </div>
+      </article>
+    `).join("") || "<p>Keine Produkte gefunden.</p>";
+}
+
+function setCategory(category){
+  document.getElementById("category").value = category;
+  renderProducts();
+  document.getElementById("shop").scrollIntoView();
+}
+
+function addToCart(id){
+  cart[id] = Math.min(99,(cart[id] || 0)+1);
+  updateCart();
+  openCart();
+}
+
+function changeQty(id,change){
+  cart[id] = Math.min(99,(cart[id] || 0)+change);
+  if(cart[id]<=0) delete cart[id];
+  updateCart();
+}
+
+function updateCart(){
+  try {
+    localStorage.setItem("lukasDemoCart",JSON.stringify(cart));
+  } catch(e) {}
+  let count=0,total=0;
+  let html="";
+  products.forEach(p=>{
+    const qty=cart[p.id] || 0;
+    if(qty){
+      count+=qty;
+      total+=p.price*qty;
+      html+=`
+        <div class="cart-item">
+          <div>
+            <strong>${p.name}</strong><br>
+            ${money(p.price*qty)}
+          </div>
+          <div>
+            <button class="qty" aria-label="Menge verringern"
+            onclick="changeQty(${p.id},-1)">−</button>
+            ${qty}
+            <button class="qty" aria-label="Menge erhöhen"
+            onclick="changeQty(${p.id},1)">+</button>
+          </div>
+        </div>`;
+    }
+  });
+  document.getElementById("count").textContent=count;
+  document.getElementById("cartItems").innerHTML=
+    html || "<p>Dein Warenkorb ist leer.</p>";
+  document.getElementById("total").textContent=
+    "Zwischensumme: "+money(total);
+}
+
+function openCart(){
+  updateCart();
+  const dialog=document.getElementById("cartDialog");
+  if(!dialog.open) dialog.showModal();
+}
+
+renderProducts();
+updateCart();
+</script>
+
+</body>
+</html>
+ref="#ueber">Über mich</a>
     <a href="#kontakt">Kontakt</a>
   </nav>
 </header>
