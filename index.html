@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -349,6 +348,8 @@ dialog::backdrop {
   .brand strong { font-size: 19px; }
   .brand img { width: 50px; height: 50px; }
 }
+.product-image img { width:100%; height:100%; object-fit:contain; }
+button:disabled { opacity:.5; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -437,7 +438,7 @@ dialog::backdrop {
   <h2>Unsere Produkte</h2>
   <p class="subtitle">Entdecke deine nächsten Lieblingskarten.</p>
   <div class="demo">
-    Vorschau: Alle Produkte und Preise sind Muster.
+    Shop im Aufbau: Produkte und Preise werden aus der Datenbank geladen.
     Bestellungen sind noch nicht möglich.
   </div>
   <div class="filters">
@@ -509,37 +510,29 @@ dialog::backdrop {
 </dialog>
 
 <script>
-const products = [
-  {id:1,name:"Glurak – Musterkarte",
-   category:"Einzelkarten",price:2490,
-   details:"Deutsch · Musterprodukt",icon:"🃏"},
-  {id:2,name:"Pikachu – Musterkarte",
-   category:"Einzelkarten",price:990,
-   details:"Deutsch · Musterprodukt",icon:"🃏"},
-  {id:3,name:"Evoli – Musterkarte",
-   category:"Einzelkarten",price:1490,
-   details:"Deutsch · Musterprodukt",icon:"🃏"},
-  {id:4,name:"Pokémon Booster – Muster",
-   category:"Sealed",price:499,
-   details:"Originalverpackt · Musterprodukt",icon:"📦"},
-  {id:5,name:"Pokémon Display – Muster",
-   category:"Sealed",price:12990,
-   details:"Originalverpackt · Musterprodukt",icon:"📦"},
-  {id:6,name:"Mewtu – Musterkarte",
-   category:"Einzelkarten",price:1990,
-   details:"Deutsch · Musterprodukt",icon:"🃏"}
-];
-
+let products = [];
 let cart = {};
-try {
-  const saved = JSON.parse(localStorage.getItem("lukasDemoCart"));
-  if(saved && typeof saved === "object"){
-    products.forEach(p => {
-      const q = Number(saved[p.id]);
-      if(Number.isInteger(q) && q > 0 && q <= 99) cart[p.id] = q;
-    });
-  }
-} catch(e) {}
+let loadState = "loading";
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function imageUrl(value) {
+  if (!value) return "";
+  try { const u = new URL(value, location.href); return u.protocol === "https:" || (u.protocol === "http:" && u.origin === location.origin) ? u.href : ""; } catch { return ""; }
+}
+async function loadProducts(){
+  try {
+    const response = await fetch('/api/products', {cache:'no-store'});
+    if (!response.ok) throw new Error('API');
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error('Format');
+    products = data.filter(p => Number.isSafeInteger(p.id) && typeof p.name === 'string' && typeof p.category === 'string' && Number.isSafeInteger(p.price_cents) && p.price_cents >= 0 && Number.isSafeInteger(p.stock) && p.stock >= 0).map(p => ({...p, price:p.price_cents, details:[p.set_name,p.card_number,p.rarity,p.language,p.condition].filter(Boolean).join(' · '), icon:p.category === 'Sealed' ? '📦' : '🃏', image:imageUrl(p.image_url)}));
+    try {
+      const saved = JSON.parse(localStorage.getItem('lukasPreviewCartV2')) || {};
+      products.forEach(p => { const q = Number(saved[p.id]); if(Number.isSafeInteger(q) && q > 0 && p.stock > 0) cart[p.id] = Math.min(q,p.stock); });
+    } catch {}
+    loadState = 'ready';
+  } catch { loadState = 'error'; }
+  renderProducts(); updateCart();
+}
 
 function money(cents){
   return (cents/100).toLocaleString("de-DE",{
@@ -551,8 +544,9 @@ function renderProducts(){
   const query = document.getElementById("search").value.toLowerCase();
   const category = document.getElementById("category").value;
   const sort = document.getElementById("sort").value;
+  if(loadState !== "ready") { document.getElementById("products").textContent = loadState === "loading" ? "Produkte werden geladen …" : "Produkte konnten nicht geladen werden. Bitte lade die Seite erneut."; return; }
   let filtered = products.filter(p =>
-    p.name.toLowerCase().includes(query) &&
+    [p.name,p.details].join(" ").toLowerCase().includes(query) &&
     (category === "Alle" || p.category === category)
   );
   if(sort === "asc") filtered.sort((a,b)=>a.price-b.price);
@@ -561,15 +555,16 @@ function renderProducts(){
     filtered.map(p=>`
       <article class="product">
         <div class="product-image">
-          ${p.icon}
-          <small>Produktbild folgt</small>
+          ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : `${p.icon}<small>Produktbild folgt</small>`}
         </div>
         <div class="product-info">
-          <div class="tag">${p.category.toUpperCase()} · DEMO</div>
-          <h3>${p.name}</h3>
-          <div class="details">${p.details}</div>
+          <div class="tag">${esc(p.category.toUpperCase())} · DEMO</div>
+          <h3>${esc(p.name)}</h3>
+          <div class="details">${esc(p.details)}</div>
+          <div class="details">${esc(p.description)}</div>
+          <div class="details">${p.stock > 0 ? p.stock + " verfügbar" : "Ausverkauft"}</div>
           <div class="price">${money(p.price)}</div>
-          <button class="btn" onclick="addToCart(${p.id})">
+          <button class="btn" onclick="addToCart(${p.id})" ${p.stock === 0 ? "disabled" : ""}>
             In den Demo-Warenkorb
           </button>
         </div>
@@ -584,20 +579,24 @@ function setCategory(category){
 }
 
 function addToCart(id){
-  cart[id] = Math.min(99,(cart[id] || 0)+1);
+  const p = products.find(p => p.id === id);
+  if(!p || p.stock <= 0) return;
+  cart[id] = Math.min(p.stock,(cart[id] || 0)+1);
   updateCart();
   openCart();
 }
 
 function changeQty(id,change){
-  cart[id] = Math.min(99,(cart[id] || 0)+change);
+  const p = products.find(p => p.id === id);
+  if(!p) return;
+  cart[id] = Math.min(p.stock,(cart[id] || 0)+change);
   if(cart[id]<=0) delete cart[id];
   updateCart();
 }
 
 function updateCart(){
   try {
-    localStorage.setItem("lukasDemoCart",JSON.stringify(cart));
+    localStorage.setItem("lukasPreviewCartV2",JSON.stringify(cart));
   } catch(e) {}
   let count=0,total=0;
   let html="";
@@ -609,7 +608,7 @@ function updateCart(){
       html+=`
         <div class="cart-item">
           <div>
-            <strong>${p.name}</strong><br>
+            <strong>${esc(p.name)}</strong><br>
             ${money(p.price*qty)}
           </div>
           <div>
@@ -617,7 +616,7 @@ function updateCart(){
             onclick="changeQty(${p.id},-1)">−</button>
             ${qty}
             <button class="qty" aria-label="Menge erhöhen"
-            onclick="changeQty(${p.id},1)">+</button>
+            onclick="changeQty(${p.id},1)" ${qty >= p.stock ? "disabled" : ""}>+</button>
           </div>
         </div>`;
     }
@@ -636,78 +635,8 @@ function openCart(){
 }
 
 renderProducts();
-updateCart();
+loadProducts();
 </script>
-
-</body>
-</html>
-ref="#ueber">Über mich</a>
-    <a href="#kontakt">Kontakt</a>
-  </nav>
-</header>
-
-<main>
-  <div class="hero" id="start">
-    <h1>LUKAS TCG</h1>
-    <p>Deine Karten. Deine Sammlung.
-    Deine Community.</p>
-    <a class="button" href="#karten">
-      Pokémon TCG entdecken
-    </a>
-  </div>
-
-  <section id="karten">
-    <h2>Die Welt der Sammelkarten</h2>
-    <div class="categories">
-      <article class="card">
-        <div class="symbol">🃏</div>
-        <h3>Einzelkarten</h3>
-        <p>Von besonderen Sammlerstücken
-        bis zu modernen Pokémon-Karten.</p>
-      </article>
-      <article class="card">
-        <div class="symbol">📦</div>
-        <h3>Sealed-Produkte</h3>
-        <p>Booster, Displays und
-        originalverpackte Sammelprodukte.</p>
-      </article>
-      <article class="card">
-        <div class="symbol">⭐</div>
-        <h3>Highlights</h3>
-        <p>Besondere Karten und spannende
-        Einblicke in die Pokémon-Welt.</p>
-      </article>
-    </div>
-  </section>
-
-  <section class="about" id="ueber">
-    <h2>Über Lukas TCG</h2>
-    <p>Willkommen bei Lukas TCG!
-    Hier dreht sich alles um Pokémon,
-    Sammelkarten und die Leidenschaft
-    für das Sammeln. Gemeinsam mit meiner
-    Community teile ich die Begeisterung
-    für das Pokémon Trading Card Game.</p>
-  </section>
-
-  <section class="contact" id="kontakt">
-    <h2>Werde Teil der Community</h2>
-    <p>Folge mir auf Instagram und entdecke
-    meine aktuellen Beiträge.</p>
-    <a class="button"
-       href="https://www.instagram.com/lukas.tcg/"
-       target="_blank"
-       rel="noopener noreferrer">
-       Instagram – @lukas.tcg
-    </a>
-  </section>
-</main>
-
-<footer>
-  <p>© Lukas TCG</p>
-  <p>Unabhängige Pokémon-TCG-Community.
-  Keine offizielle Verbindung zu Pokémon.</p>
-</footer>
 
 </body>
 </html>
