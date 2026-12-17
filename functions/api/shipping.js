@@ -8,6 +8,13 @@ function json(data, status = 200) {
   });
 }
 
+export function onRequestGet() {
+  return json({
+    status: "ok",
+    message: "LUKAS_TCG Versand-API erreichbar"
+  });
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     const raw = await request.text();
@@ -44,14 +51,18 @@ export async function onRequestPost({ request, env }) {
           !Number.isSafeInteger(item.quantity) ||
           item.quantity < 1 ||
           item.quantity > 1000) {
-        return json({ error: "Ungültige Artikelmenge." }, 400);
+        return json({
+          error: "Ungültige Artikelmenge."
+        }, 400);
       }
 
       const quantity =
         (quantities.get(item.id) || 0) + item.quantity;
 
       if (quantity > 1000) {
-        return json({ error: "Artikelmenge zu groß." }, 400);
+        return json({
+          error: "Artikelmenge zu groß."
+        }, 400);
       }
 
       quantities.set(item.id, quantity);
@@ -66,7 +77,6 @@ export async function onRequestPost({ request, env }) {
     let height = 0;
 
     const ids = [...quantities.keys()];
-
     const placeholders = ids.map(() => "?").join(",");
 
     const result = await env.DB.prepare(`
@@ -101,6 +111,7 @@ export async function onRequestPost({ request, env }) {
 
       if (p.category === "Einzelkarten") {
         cards += quantity;
+
       } else if (p.category === "Sealed") {
         sealed += quantity;
 
@@ -117,6 +128,7 @@ export async function onRequestPost({ request, env }) {
         length = Math.max(length, p.length_mm);
         width = Math.max(width, p.width_mm);
         height += p.height_mm * quantity;
+
       } else {
         return json({
           error: "Unbekannte Produktkategorie."
@@ -125,10 +137,12 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (!Number.isSafeInteger(subtotal) || subtotal < 0) {
-      return json({ error: "Ungültiger Warenwert." }, 422);
+      return json({
+        error: "Ungültiger Warenwert."
+      }, 422);
     }
 
-    // Vorläufige Verpackungswerte für Einzelkarten.
+    // Vorläufige Verpackungswerte für Einzelkarten
     weight += cards * 4 + 30;
 
     if (cards > 0) {
@@ -148,17 +162,21 @@ export async function onRequestPost({ request, env }) {
 
     const eligible = rates.filter(rate => {
       if (rate.max_cards !== null &&
-          cards > rate.max_cards) return false;
+          cards > rate.max_cards) {
+        return false;
+      }
 
       if (rate.max_value_cents !== null &&
-          subtotal > rate.max_value_cents) return false;
+          subtotal > rate.max_value_cents) {
+        return false;
+      }
 
       return true;
     });
 
     let options = [];
 
-    // Briefversand nur bei reinen Einzelkartenbestellungen.
+    // Briefversand bei reinen Einzelkartenbestellungen
     if (sealed === 0 && cards <= 40) {
       const letters = eligible.filter(rate => {
         if (rate.parcel !== 0) return false;
@@ -174,15 +192,20 @@ export async function onRequestPost({ request, env }) {
         return false;
       });
 
-      const standard = letters.find(r => r.tracked === 0);
-      const tracked = letters.find(r => r.tracked === 1);
+      const standard = letters.find(
+        r => r.tracked === 0
+      );
+
+      const tracked = letters.find(
+        r => r.tracked === 1
+      );
 
       if (standard) options.push(standard);
       if (tracked) options.push(tracked);
     }
 
-    // Paketversand nur wenn kein Brief geeignet ist
-    // oder Sealed-Produkte enthalten sind.
+    // Paketversand bei größeren Bestellungen
+    // oder Sealed-Produkten
     if (options.length === 0) {
       const dimensions = [
         length + 40,
@@ -236,12 +259,7 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     console.error("Shipping calculation failed", error);
 
-    return json({export function onRequestGet() {
-  return json({
-    status: "ok",
-    message: "LUKAS_TCG Versand-API erreichbar"
-  });
-}
+    return json({
       error: "Versandkosten konnten nicht berechnet werden."
     }, 500);
   }
