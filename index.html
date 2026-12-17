@@ -377,6 +377,12 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 .filters{gap:8px}.filters select,.filters input{font-size:16px;padding:10px 6px}dialog{padding:16px}.cart-item{flex-wrap:wrap}
 }
 @media(max-width:340px){.products{grid-template-columns:1fr}.header-inner{grid-template-columns:1fr}.header-inner nav{grid-row:auto}.stats strong{font-size:18px}}
+.shipping-box{border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0}
+.shipping-option{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #333;cursor:pointer}
+.shipping-option input{flex:none;min-width:0;width:18px;height:18px;accent-color:var(--gold)}
+.shipping-option span{flex:1}.shipping-option small{display:block;color:var(--muted)}
+.shipping-summary{display:flex;justify-content:space-between;gap:12px;margin:8px 0}
+.shipping-error{color:#f2b5a7}.shipping-retry{margin-top:8px}
 </style>
 </head>
 <body>
@@ -540,18 +546,22 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   </div>
   <p class="demo">Demo-Warenkorb – keine echte Bestellung.</p>
   <div id="cartItems"></div>
+  <div class="shipping-summary" id="subtotal"></div>
+  <div id="shippingBox" class="shipping-box" aria-live="polite" hidden></div>
   <div class="total" id="total"></div>
   <button class="disabled" disabled>
     Bestellfunktion folgt
   </button>
-  <p class="details">Versandkosten und Zahlungsarten
-  werden vor dem Verkaufsstart eingerichtet.</p>
+  <p class="details">Versand nur innerhalb Deutschlands. Versandberechnung im Testbetrieb. Bestellungen und Zahlungen sind noch nicht möglich.</p>
 </dialog>
 
 <script>
 let products = [];
 let cart = {};
 let loadState = "loading";
+let shippingRequest = 0;
+let shippingController = null;
+let shippingPreference = false;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function imageUrl(value) {
   if (!value) return "";
@@ -693,8 +703,67 @@ function updateCart(){
   document.getElementById("count").textContent=count;
   document.getElementById("cartItems").innerHTML=
     html || "<p>Dein Warenkorb ist leer.</p>";
-  document.getElementById("total").textContent=
-    "Zwischensumme: "+money(total);
+  refreshShipping(total);
+}
+
+async function refreshShipping(localSubtotal){
+  const requestId = ++shippingRequest;
+  if(shippingController) shippingController.abort();
+  const box = document.getElementById('shippingBox');
+  const subtotal = document.getElementById('subtotal');
+  const total = document.getElementById('total');
+  const items = products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,quantity:cart[p.id]}));
+  subtotal.textContent = items.length ? 'Zwischensumme: '+money(localSubtotal) : '';
+  total.textContent = '';
+  box.hidden = !items.length;
+  box.replaceChildren();
+  if(!items.length) return;
+  if(loadState !== 'ready') return;
+  box.textContent = 'Versandkosten werden berechnet …';
+  const controller = new AbortController();
+  shippingController = controller;
+  const timeout = setTimeout(()=>controller.abort(),15000);
+  try {
+    const response = await fetch('/api/shipping',{
+      method:'POST',cache:'no-store',signal:controller.signal,
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({country:'DE',items})
+    });
+    const data = await response.json();
+    if(requestId !== shippingRequest) return;
+    if(!response.ok) throw new Error(typeof data.error==='string'?data.error:'Versandberechnung fehlgeschlagen.');
+    if(!Number.isSafeInteger(data.subtotal_cents)||data.subtotal_cents<0||!Array.isArray(data.options)||!data.options.length||!data.options.every(o=>typeof o.code==='string'&&typeof o.name==='string'&&typeof o.carrier==='string'&&typeof o.tracked==='boolean'&&Number.isSafeInteger(o.price_cents)&&o.price_cents>=0&&Number.isSafeInteger(o.total_cents)&&o.total_cents===data.subtotal_cents+o.price_cents)) throw new Error('Ungültige Versanddaten.');
+    subtotal.textContent='Zwischensumme: '+money(data.subtotal_cents);
+    box.replaceChildren();
+    const heading=document.createElement('strong');
+    heading.textContent='Versand innerhalb Deutschlands';
+    box.append(heading);
+    const summary=document.createElement('div');
+    summary.className='shipping-summary';
+    function selectRate(rate){
+      summary.textContent='Zzgl. Versand: '+money(rate.price_cents);
+      total.textContent='Gesamtbetrag: '+money(rate.total_cents);
+    }
+    const selected=data.options.find(o=>o.tracked===shippingPreference)||data.options[0];
+    for(const rate of data.options){
+      const label=document.createElement('label'); label.className='shipping-option';
+      const radio=document.createElement('input'); radio.type='radio'; radio.name='shippingRate'; radio.value=rate.code; radio.checked=rate===selected;
+      radio.addEventListener('change',()=>{if(radio.checked){shippingPreference=rate.tracked;selectRate(rate);}});
+      const text=document.createElement('span'); text.textContent=rate.name;
+      const detail=document.createElement('small'); detail.textContent=rate.carrier+(rate.tracked?' · Mit Sendungsnummer':''); text.append(detail);
+      const price=document.createElement('strong'); price.textContent=money(rate.price_cents);
+      label.append(radio,text,price); box.append(label);
+    }
+    box.append(summary); selectRate(selected);
+  } catch(error){
+    if(requestId!==shippingRequest) return;
+    box.replaceChildren();
+    const message=document.createElement('div'); message.className='shipping-error';
+    message.textContent=error.name==='AbortError'?'Versandberechnung hat zu lange gedauert.':(error instanceof SyntaxError?'Versand-API nicht erreichbar.':error.message||'Versandberechnung fehlgeschlagen.');
+    const retry=document.createElement('button'); retry.className='btn-outline shipping-retry'; retry.textContent='Erneut versuchen'; retry.onclick=()=>updateCart();
+    box.append(message,retry); total.textContent='Gesamtbetrag noch nicht verfügbar';
+  } finally {clearTimeout(timeout);}
+
 }
 
 function openCart(){
