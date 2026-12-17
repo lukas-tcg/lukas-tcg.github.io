@@ -405,9 +405,12 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 @media(max-width:380px){.checkout-fields{grid-template-columns:1fr}}
 #cartToast{position:fixed;top:16px;right:16px;z-index:100;max-width:calc(100vw - 32px);width:340px;padding:14px 18px;background:#18251b;border:1px solid #64936a;border-radius:10px;color:#e5f5e7;box-shadow:0 6px 24px #0008;pointer-events:none;overflow-wrap:anywhere}
 #cartToast:empty{display:none}
-#cartButton.cart-pulse{animation:cartPulse .6s ease-out}
-@keyframes cartPulse{0%,100%{transform:scale(1);box-shadow:none}35%{transform:scale(1.055);background:#f5d875;box-shadow:0 0 18px 4px #d4af3780}}
-@media(prefers-reduced-motion:reduce){#cartButton.cart-pulse{animation:cartGlow .6s ease-out}@keyframes cartGlow{0%,100%{box-shadow:none}35%{box-shadow:0 0 12px 3px #d4af3780;background:#f5d875}}}
+#count{display:inline-block}
+#cartButton.cart-pulse{animation:cartPulse .95s ease-in-out}
+#cartButton.cart-pulse #count{animation:numberPulse .65s ease}
+@keyframes cartPulse{0%,100%{transform:scale(1);box-shadow:none}35%{transform:scale(1.13);box-shadow:0 0 25px 6px #d4af3780;background:#ffe18a}70%{transform:scale(1.04);box-shadow:0 0 12px #d4af37}}
+@keyframes numberPulse{50%{transform:scale(1.45)}}
+@media(prefers-reduced-motion:reduce){#cartButton.cart-pulse{animation:cartGlow .95s ease-in-out}#cartButton.cart-pulse #count{animation:none}@keyframes cartGlow{0%,100%{box-shadow:none}35%{box-shadow:0 0 25px 6px #d4af3780;background:#ffe18a}}}
 #cartDialog .continue-shopping{width:100%;margin-top:10px}
 #checkoutButton{width:100%}
 </style>
@@ -721,7 +724,7 @@ function setCategory(category){
   document.getElementById("shop").scrollIntoView();
 }
 
-document.getElementById('cartButton').addEventListener('animationend',function(){this.classList.remove('cart-pulse');});
+document.getElementById('cartButton').addEventListener('animationend',function(event){if(event.target===this)this.classList.remove('cart-pulse');});
 let cartToastTimer;
 function showCartToast(message){
   const toast = document.getElementById('cartToast');
