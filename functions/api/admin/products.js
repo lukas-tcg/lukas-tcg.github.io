@@ -5,6 +5,13 @@ function json(data, status = 200) {
   });
 }
 
+const fields = [
+  "weight_grams",
+  "length_mm",
+  "width_mm",
+  "height_mm"
+];
+
 function validate(p) {
   return p &&
     typeof p.name === "string" &&
@@ -32,14 +39,48 @@ function values(p) {
   ];
 }
 
+function shipping(p) {
+  if (p.category !== "Sealed") return null;
+
+  if (fields.every(k => p[k] == null || p[k] === "")) {
+    return null;
+  }
+
+  const v = fields.map(k => p[k]);
+
+  if (!v.every(n =>
+    Number.isSafeInteger(n) &&
+    n > 0 &&
+    n <= 100000
+  )) {
+    throw new Error("Ungültige Versanddaten");
+  }
+
+  return v;
+}
+
+function sameOrigin(request) {
+  return request.headers.get("Origin") ===
+    new URL(request.url).origin;
+}
+
 export async function onRequestGet({ env }) {
   try {
     const { results } = await env.DB.prepare(`
-      SELECT * FROM products
-      ORDER BY id DESC
+      SELECT
+        p.*,
+        s.weight_grams,
+        s.length_mm,
+        s.width_mm,
+        s.height_mm
+      FROM products p
+      LEFT JOIN product_shipping s
+        ON s.product_id = p.id
+      ORDER BY p.id DESC
     `).all();
 
     return json(results);
+
   } catch (error) {
     console.error(error);
     return json({ error: "Datenbankfehler" }, 500);
@@ -47,92 +88,208 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!sameOrigin(request)) {
+    return json({ error: "Unzulässiger Ursprung" }, 403);
+  }
+
+  let p, s;
+
   try {
-    const p = await request.json();
+    p = await request.json();
 
     if (!validate(p)) {
-      return json({ error: "Ungültige Produktdaten" }, 400);
+      throw new Error();
     }
 
-    const result = await env.DB.prepare(`
-      INSERT INTO products (
-        name, category, set_name, card_number,
-        rarity, language, condition, description,
-        price_cents, stock, image_url, active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0)
-    `).bind(...values(p)).run();
+    s = shipping(p);
+
+  } catch {
+    return json({
+      error: "Ungültige Produkt- oder Versanddaten"
+    }, 400);
+  }
+
+  try {
+    const statements = [
+      env.DB.prepare(`
+        INSERT INTO products (
+          name, category, set_name, card_number,
+          rarity, language, condition, description,
+          price_cents, stock, image_url, active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0)
+      `).bind(...values(p))
+    ];
+
+    if (s) {
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO product_shipping (
+            product_id,
+            weight_grams,
+            length_mm,
+            width_mm,
+            height_mm
+          ) VALUES (last_insert_rowid(), ?, ?, ?, ?)
+        `).bind(...s)
+      );
+    }
+
+    const results = await env.DB.batch(statements);
 
     return json({
       success: true,
-      id: result.meta.last_row_id
+      id: results[0].meta.last_row_id
     }, 201);
 
   } catch (error) {
     console.error(error);
-    return json({ error: "Speichern fehlgeschlagen" }, 500);
+    return json({
+      error: "Speichern fehlgeschlagen"
+    }, 500);
   }
 }
 
 export async function onRequestPut({ request, env }) {
-  try {
-    const p = await request.json();
+  if (!sameOrigin(request)) {
+    return json({ error: "Unzulässiger Ursprung" }, 403);
+  }
 
-    if (!validate(p) ||
-        !Number.isSafeInteger(p.id) ||
-        p.id <= 0 ||
-        ![0, 1].includes(p.active)) {
-      return json({ error: "Ungültige Produktdaten" }, 400);
+  let p, s;
+
+  try {
+    p = await request.json();
+
+    if (
+      !validate(p) ||
+      !Number.isSafeInteger(p.id) ||
+      p.id <= 0 ||
+      ![0, 1].includes(p.active)
+    ) {
+      throw new Error();
     }
 
-    const result = await env.DB.prepare(`
-      UPDATE products SET
-        name = ?,
-        category = ?,
-        set_name = ?,
-        card_number = ?,
-        rarity = ?,
-        language = ?,
-        condition = ?,
-        description = ?,
-        price_cents = ?,
-        stock = ?,
-        active = ?
-      WHERE id = ?
-    `).bind(...values(p), p.active, p.id).run();
+    s = shipping(p);
 
-    if (!result.meta.changes) {
-      return json({ error: "Produkt nicht gefunden" }, 404);
+  } catch {
+    return json({
+      error: "Ungültige Produkt- oder Versanddaten"
+    }, 400);
+  }
+
+  if (
+    p.category === "Sealed" &&
+    p.active === 1 &&
+    !s
+  ) {
+    return json({
+      error: "Aktive Sealed-Produkte benötigen vollständige Versanddaten"
+    }, 400);
+  }
+
+  try {
+    const statements = [
+      env.DB.prepare(`
+        UPDATE products SET
+          name = ?,
+          category = ?,
+          set_name = ?,
+          card_number = ?,
+          rarity = ?,
+          language = ?,
+          condition = ?,
+          description = ?,
+          price_cents = ?,
+          stock = ?,
+          active = ?
+        WHERE id = ?
+      `).bind(...values(p), p.active, p.id)
+    ];
+
+    if (s) {
+      statements.push(
+        env.DB.prepare(`
+          INSERT INTO product_shipping (
+            product_id,
+            weight_grams,
+            length_mm,
+            width_mm,
+            height_mm
+          )
+          SELECT id, ?, ?, ?, ?
+          FROM products
+          WHERE id = ?
+          ON CONFLICT(product_id) DO UPDATE SET
+            weight_grams = excluded.weight_grams,
+            length_mm = excluded.length_mm,
+            width_mm = excluded.width_mm,
+            height_mm = excluded.height_mm
+        `).bind(...s, p.id)
+      );
+    } else {
+      statements.push(
+        env.DB.prepare(`
+          DELETE FROM product_shipping
+          WHERE product_id = ?
+        `).bind(p.id)
+      );
+    }
+
+    const results = await env.DB.batch(statements);
+
+    if (!results[0].meta.changes) {
+      return json({
+        error: "Produkt nicht gefunden"
+      }, 404);
     }
 
     return json({ success: true });
 
   } catch (error) {
     console.error(error);
-    return json({ error: "Bearbeiten fehlgeschlagen" }, 500);
+    return json({
+      error: "Bearbeiten fehlgeschlagen"
+    }, 500);
   }
 }
 
 export async function onRequestDelete({ request, env }) {
+  if (!sameOrigin(request)) {
+    return json({ error: "Unzulässiger Ursprung" }, 403);
+  }
+
+  let id;
+
   try {
-    const { id } = await request.json();
+    ({ id } = await request.json());
 
     if (!Number.isSafeInteger(id) || id <= 0) {
-      return json({ error: "Ungültige Produkt-ID" }, 400);
+      throw new Error();
     }
 
+  } catch {
+    return json({
+      error: "Ungültige Produkt-ID"
+    }, 400);
+  }
+
+  try {
     const result = await env.DB.prepare(`
       UPDATE products SET active = 0
       WHERE id = ?
     `).bind(id).run();
 
     if (!result.meta.changes) {
-      return json({ error: "Produkt nicht gefunden" }, 404);
+      return json({
+        error: "Produkt nicht gefunden"
+      }, 404);
     }
 
     return json({ success: true });
 
   } catch (error) {
     console.error(error);
-    return json({ error: "Deaktivieren fehlgeschlagen" }, 500);
+    return json({
+      error: "Deaktivieren fehlgeschlagen"
+    }, 500);
   }
 }
