@@ -104,6 +104,17 @@ Lagerbestand (alle)
 <p id="status" role="status"></p>
 </div>
 
+<section class="panel" id="shippingPanel">
+<h2>Versandeinstellungen</h2>
+<p class="muted">Versand innerhalb Deutschlands. Leere Grenzen bedeuten keine zusätzliche Grenze. Technische Verpackungsgrenzen gelten weiterhin.</p>
+<button type="button" id="shippingLoad">Versandtarife laden / aktualisieren</button>
+<form id="shippingForm" hidden>
+<div id="shippingRows"></div>
+<button id="shippingSave">Versandeinstellungen speichern</button>
+</form>
+<p id="shippingStatus" role="status"></p>
+</section>
+
 <section id="editor" class="panel" hidden>
 
 <h2 id="editorTitle">Neues Produkt</h2>
@@ -237,6 +248,7 @@ return d;
 }
 
 function showLogin(msg = '') {
+clearShipping();
 
 $('dashboard').hidden = true;
 $('loginPanel').hidden = false;
@@ -672,6 +684,7 @@ $('loginPanel').hidden = true;
 $('dashboard').hidden = false;
 
 report('Produkte geladen.', true);
+loadShipping();
 
 }
 
@@ -876,6 +889,90 @@ $('save').disabled = false;
 
 }
 
+};
+
+
+const shippingNames = {
+ large_letter:'Großbrief', maxi_letter:'Maxibrief',
+ large_tracked:'Großbrief mit Sendungsverfolgung',
+ maxi_tracked:'Maxibrief mit Sendungsverfolgung',
+ hermes_s:'Hermes S-Paket', hermes_m:'Hermes M-Paket', hermes_l:'Hermes L-Paket'
+};
+let shippingFields = [];
+let shippingVersion = 0;
+function shippingMessage(message, ok=false) {
+ $('shippingStatus').textContent=message;
+ $('shippingStatus').className=ok?'success':'error';
+}
+function clearShipping() {
+ shippingVersion++;
+ shippingFields=[];
+ $('shippingRows').replaceChildren();
+ $('shippingForm').hidden=true;
+ $('shippingStatus').textContent='';
+}
+function shippingInput(parent, label, value, type='text') {
+ const l=document.createElement('label');
+ l.textContent=label;
+ const input=document.createElement('input');
+ input.type=type;
+ input.value=value;
+ if(type==='number'){input.min='1';input.step='1';input.max='100000';}
+ else input.inputMode='decimal';
+ l.append(input);parent.append(l);return input;
+}
+function euroInput(c){return c===null?'':(c/100).toFixed(2).replace('.',',');}
+function parseEuro(value, max, optional=false){
+ const raw=value.trim().replace(',','.');
+ if(optional && raw==='')return null;
+ if(!/^\d+(\.\d{1,2})?$/.test(raw))throw new Error('Bitte gültige Eurobeträge eingeben.');
+ const [eu,ct='']=raw.split('.');
+ const cents=Number(eu)*100+Number(ct.padEnd(2,'0'));
+ if(!Number.isSafeInteger(cents)||cents>max)throw new Error('Eurobetrag außerhalb des erlaubten Bereichs.');
+ return cents;
+}
+async function loadShipping(){
+ clearShipping();
+ const version=shippingVersion;
+ $('shippingLoad').disabled=true;
+ try{
+  const rates=await api('shipping');
+  if(version!==shippingVersion)return;
+  if(!Array.isArray(rates)||!rates.length)throw new Error('Keine Versandtarife gefunden.');
+  for(const r of rates){
+   const article=document.createElement('article');
+   const h=document.createElement('h3');h.textContent=shippingNames[r.code]||r.code;
+   const grid=document.createElement('div');grid.className='grid';
+   const price=shippingInput(grid,'Preis in Euro',euroInput(r.price_cents));price.required=true;
+   const cards=shippingInput(grid,'Max. Einzelkarten (optional)',r.max_cards??'','number');
+   const value=shippingInput(grid,'Max. Warenwert in Euro (optional)',euroInput(r.max_value_cents));
+   const label=document.createElement('label');label.textContent='Status';
+   const active=document.createElement('select');
+   active.add(new Option('Aktiv','1'));active.add(new Option('Inaktiv','0'));active.value=String(r.active);
+   label.append(active);grid.append(label);article.append(h,grid);$('shippingRows').append(article);
+   shippingFields.push({id:r.id,price,cards,value,active});
+  }
+  $('shippingForm').hidden=false;shippingMessage('Versandtarife geladen.',true);
+ }catch(e){if(version===shippingVersion){if(e.status===401)showLogin(e.message);else shippingMessage(e.message);}}
+ finally{$('shippingLoad').disabled=false;}
+}
+$('shippingLoad').onclick=loadShipping;
+$('shippingForm').onsubmit=async e=>{
+ e.preventDefault();
+ const version=shippingVersion;
+ try{
+  const rates=shippingFields.map(f=>{
+   const max_cards=f.cards.value===''?null:Number(f.cards.value);
+   if(max_cards!==null&&(!Number.isSafeInteger(max_cards)||max_cards<1||max_cards>100000))throw new Error('Ungültige Kartenanzahl.');
+   return {id:f.id,price_cents:parseEuro(f.price.value,100000),max_cards,max_value_cents:parseEuro(f.value.value,100000000,true),active:Number(f.active.value)};
+  });
+  $('shippingSave').disabled=true;$('shippingLoad').disabled=true;
+  const result=await api('shipping','PUT',{rates});
+  if(version!==shippingVersion)return;
+  if(result.success!==true)throw new Error('Speichern fehlgeschlagen.');
+  shippingMessage('Versandeinstellungen gespeichert.',true);
+ }catch(e){if(version===shippingVersion){if(e.status===401)showLogin(e.message);else shippingMessage(e.message);}}
+ finally{$('shippingSave').disabled=false;$('shippingLoad').disabled=false;}
 };
 
 enter().catch(e => {
