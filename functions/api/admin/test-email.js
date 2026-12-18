@@ -36,6 +36,31 @@ export async function onRequestPost({ request, env }) {
       }, 503);
     }
 
+    // Serverseitige Versandbegrenzung
+    const now = Math.floor(Date.now() / 1000);
+
+    const limit = await env.DB.prepare(`
+      INSERT INTO email_rate_limits (
+        action,
+        last_attempt_at
+      )
+      VALUES ('test_email', ?)
+
+      ON CONFLICT(action) DO UPDATE SET
+        last_attempt_at = excluded.last_attempt_at
+
+      WHERE email_rate_limits.last_attempt_at
+        <= excluded.last_attempt_at - 60
+
+      RETURNING action
+    `).bind(now).all();
+
+    if (limit.results.length !== 1) {
+      return json({
+        error: "Bitte warte 60 Sekunden zwischen den Test-E-Mails."
+      }, 429);
+    }
+
     const response = await fetch(
       "https://api.brevo.com/v3/smtp/email",
       {
@@ -80,9 +105,7 @@ export async function onRequestPost({ request, env }) {
                   E-Mail-Test erfolgreich!
                 </h2>
 
-                <p>
-                  Hallo Lukas,
-                </p>
+                <p>Hallo Lukas,</p>
 
                 <p>
                   diese Test-E-Mail wurde automatisch
