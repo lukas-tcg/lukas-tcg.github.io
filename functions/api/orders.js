@@ -265,6 +265,37 @@ export async function onRequestPost({ request, env }) {
       }, 409);
     }
 
+    // Shop-Regeln serverseitig anhand des echten Warenwerts prüfen.
+    const settings = await env.DB.prepare(`
+      SELECT vacation_mode, minimum_order_cents,
+             free_shipping_active, free_shipping_min_cents
+      FROM shop_settings WHERE id = 1
+    `).first();
+
+    if (!settings || ![0, 1].includes(settings.vacation_mode) ||
+        !Number.isSafeInteger(settings.minimum_order_cents) ||
+        settings.minimum_order_cents < 0 ||
+        ![0, 1].includes(settings.free_shipping_active) ||
+        !Number.isSafeInteger(settings.free_shipping_min_cents) ||
+        settings.free_shipping_min_cents <= 0) {
+      return json({ error: "Shop-Einstellungen nicht verfügbar." }, 503);
+    }
+
+    if (settings.vacation_mode === 1) {
+      return json({ error: "Der Shop befindet sich in einer Bestellpause." }, 409);
+    }
+
+    if (subtotal < settings.minimum_order_cents) {
+      const minimum = (settings.minimum_order_cents / 100)
+        .toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+      return json({ error: "Mindestbestellwert: " + minimum }, 422);
+    }
+
+    if (shippingData.free_shipping_active !== (settings.free_shipping_active === 1) ||
+        shippingData.free_shipping_min_cents !== settings.free_shipping_min_cents) {
+      return json({ error: "Versandeinstellungen haben sich geändert. Bitte Warenkorb aktualisieren." }, 409);
+    }
+
     const total = subtotal + selected.price_cents;
 
     if (!Number.isSafeInteger(total) || total < 0) {
@@ -309,10 +340,20 @@ export async function onRequestPost({ request, env }) {
           is_test,
           stock_reserved
         ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          CASE WHEN EXISTS (
+            SELECT 1 FROM shop_settings WHERE id = 1
+              AND vacation_mode = 0
+              AND minimum_order_cents <= ?
+              AND free_shipping_active = ?
+              AND free_shipping_min_cents = ?
+          ) THEN ? ELSE NULL END,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1
         )
       `).bind(
+        subtotal,
+        settings.free_shipping_active,
+        settings.free_shipping_min_cents,
         orderNumber,
         requestId,
         customer.first_name,
@@ -420,6 +461,10 @@ export async function onRequestPost({ request, env }) {
     console.error("Order creation failed", error);
 
     const message = String(error.message);
+
+    if (message.includes("NOT NULL constraint failed: orders.order_number")) {
+      return json({ error: "Shop-Einstellungen haben sich geändert. Bitte Warenkorb aktualisieren." }, 409);
+    }
 
     if (message.includes("UNIQUE constraint")) {
       return json({
