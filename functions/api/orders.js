@@ -268,7 +268,8 @@ export async function onRequestPost({ request, env }) {
     // Shop-Regeln serverseitig anhand des echten Warenwerts prüfen.
     const settings = await env.DB.prepare(`
       SELECT vacation_mode, minimum_order_cents,
-             free_shipping_active, free_shipping_min_cents
+             free_shipping_active, free_shipping_min_cents,
+              reservation_minutes
       FROM shop_settings WHERE id = 1
     `).first();
 
@@ -277,7 +278,10 @@ export async function onRequestPost({ request, env }) {
         settings.minimum_order_cents < 0 ||
         ![0, 1].includes(settings.free_shipping_active) ||
         !Number.isSafeInteger(settings.free_shipping_min_cents) ||
-        settings.free_shipping_min_cents <= 0) {
+        settings.free_shipping_min_cents <= 0 ||
+        !Number.isSafeInteger(settings.reservation_minutes) ||
+        settings.reservation_minutes < 15 ||
+        settings.reservation_minutes > 1440) {
       return json({ error: "Shop-Einstellungen nicht verfügbar." }, 503);
     }
 
@@ -338,7 +342,8 @@ export async function onRequestPost({ request, env }) {
           total_cents,
           customer_note,
           is_test,
-          stock_reserved
+          stock_reserved,
+          reservation_expires_at
         ) VALUES (
           CASE WHEN EXISTS (
             SELECT 1 FROM shop_settings WHERE id = 1
@@ -346,14 +351,17 @@ export async function onRequestPost({ request, env }) {
               AND minimum_order_cents <= ?
               AND free_shipping_active = ?
               AND free_shipping_min_cents = ?
+              AND reservation_minutes = ?
           ) THEN ? ELSE NULL END,
           ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1,
+          datetime('now', '+' || ? || ' minutes')
         )
       `).bind(
         subtotal,
         settings.free_shipping_active,
         settings.free_shipping_min_cents,
+        settings.reservation_minutes,
         orderNumber,
         requestId,
         customer.first_name,
@@ -372,7 +380,8 @@ export async function onRequestPost({ request, env }) {
         subtotal,
         selected.price_cents,
         total,
-        customer.note
+        customer.note,
+        settings.reservation_minutes
       )
     );
 
