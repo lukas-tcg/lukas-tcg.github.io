@@ -413,6 +413,9 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 @media(prefers-reduced-motion:reduce){#cartButton.cart-pulse{animation:cartGlow .95s ease-in-out}#cartButton.cart-pulse #count{animation:none}@keyframes cartGlow{0%,100%{box-shadow:none}35%{box-shadow:0 0 25px 6px #d4af3780;background:#ffe18a}}}
 #cartDialog .continue-shopping{width:100%;margin-top:10px}
 #checkoutButton{width:100%}
+.shop-message{padding:12px 5%;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+#vacationNotice{background:#302515;color:#f5d68a;border-bottom:1px solid var(--gold)}
+#cartSettingsNotice{margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -421,6 +424,8 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   LUKAS_TCG – Unser Onlineshop entsteht!
 </div>
 
+<div id="shopBanner" class="notice shop-message" role="status" hidden></div>
+<div id="vacationNotice" class="shop-message" role="status" hidden></div>
 <header>
 <div class="header-inner">
   <a class="brand" href="#start">
@@ -565,6 +570,8 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <p>Unabhängiger Sammelkarten-Shop im Aufbau.</p>
   <p>Impressum und Datenschutz werden vor
   Verkaufsfreigabe ergänzt.</p>
+  <p id="shopProcessing" hidden></p>
+  <p id="shopContact" hidden></p>
   <p>Keine offizielle Verbindung zu Pokémon.</p>
 </footer>
 
@@ -580,6 +587,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <div class="shipping-summary" id="subtotal"></div>
   <div id="shippingBox" class="shipping-box" aria-live="polite" hidden></div>
   <div class="total" id="total"></div>
+  <p id="cartSettingsNotice" class="demo" role="status" hidden></p>
   <button class="btn" id="checkoutButton" disabled onclick="openCheckout()">Zur Kasse</button>
   <button type="button" class="btn-outline continue-shopping" onclick="document.getElementById('cartDialog').close()">← Weiter shoppen</button>
   <p class="details">Versand nur innerhalb Deutschlands. Versandberechnung im Testbetrieb. Bestellungen und Zahlungen sind noch nicht möglich.</p>
@@ -612,7 +620,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 <label class="checkout-pay"><input type="radio" name="payment_method" value="bank_transfer" required><span><strong>Banküberweisung (Vorkasse)</strong><br><small>Später Bankverbindung direkt nach Bestellung</small></span></label>
 </div>
 <div class="checkout-panel"><h3>04 · Deine Bestellung</h3><div id="checkoutItems"></div><h3>Versandart</h3><div id="checkoutRates"></div><div id="checkoutSubtotal" class="shipping-summary"></div><div id="checkoutShipping" class="shipping-summary"></div><div id="checkoutTotal" class="total"></div>
-<p class="details">Versand nur innerhalb Deutschlands. Dies ist eine unverbindliche Testbestellung ohne Zahlung und ohne Lagerreservierung.</p>
+<p class="details">Versand nur innerhalb Deutschlands. Dies ist eine unverbindliche Testbestellung ohne Zahlung. Testbestellungen können Lagerbestand reservieren.</p>
 <button class="btn" id="checkoutSubmit" type="submit">Testbestellung absenden</button><p id="checkoutStatus" role="status" aria-live="polite"></p>
 <button class="btn-outline" type="button" id="checkoutBack">Zurück zum Warenkorb</button></div>
 </div></form>
@@ -629,6 +637,51 @@ let checkoutQuote = null;
 let checkoutRate = null;
 let checkoutAttempt = null;
 let checkoutBusy = false;
+let shopSettings = null;
+let settingsRequest = 0;
+function settingsBlock(subtotal) {
+  if (!shopSettings) return 'Shop-Einstellungen werden geladen oder sind nicht erreichbar. Bitte lade die Seite erneut.';
+  if (shopSettings.vacation_mode) return 'Bestellpause: ' + shopSettings.vacation_message;
+  if (subtotal < shopSettings.minimum_order_cents) return 'Mindestbestellwert: ' + money(shopSettings.minimum_order_cents) + '. Es fehlen noch ' + money(shopSettings.minimum_order_cents - subtotal) + '.';
+  return '';
+}
+function updateSettingsNotice(subtotal) {
+  const message = settingsBlock(subtotal);
+  const el = document.getElementById('cartSettingsNotice');
+  el.textContent = message;
+  el.hidden = !message;
+  document.getElementById('checkoutButton').disabled = !!message || !checkoutQuote || !checkoutRate;
+  return message;
+}
+async function loadShopSettings() {
+  const requestId = ++settingsRequest;
+  try {
+    const response = await fetch('/api/settings', {cache:'no-store'});
+    const data = await response.json();
+    const v = data.settings;
+    if (!response.ok || data.success !== true || !v || !Number.isSafeInteger(v.minimum_order_cents) || v.minimum_order_cents < 0 || !['vacation_mode','banner_active'].every(k=>typeof v[k]==='boolean') || !['vacation_message','banner_text','processing_time','contact_email'].every(k=>typeof v[k]==='string')) throw new Error('Settings');
+    if (requestId !== settingsRequest) return false;
+    shopSettings = v;
+  } catch {
+    if (requestId !== settingsRequest) return false;
+    shopSettings = null;
+  }
+  const v = shopSettings;
+  const banner = document.getElementById('shopBanner');
+  banner.textContent = v?.banner_text || '';
+  banner.hidden = !v?.banner_active;
+  const vacation = document.getElementById('vacationNotice');
+  vacation.textContent = v?.vacation_mode ? 'Bestellpause: ' + v.vacation_message : '';
+  vacation.hidden = !v?.vacation_mode;
+  const processing = document.getElementById('shopProcessing');
+  processing.textContent = v?.processing_time ? 'Bearbeitungszeit: ' + v.processing_time : '';
+  processing.hidden = !v?.processing_time;
+  const contact = document.getElementById('shopContact');
+  contact.textContent = v?.contact_email ? 'Kontakt: ' + v.contact_email : '';
+  contact.hidden = !v?.contact_email;
+  updateSettingsNotice(products.reduce((sum,p)=>sum+p.price*(cart[p.id]||0),0));
+  return !!v;
+}
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function imageUrl(value) {
   if (!value) return "";
@@ -799,6 +852,7 @@ async function refreshShipping(localSubtotal){
   const subtotal = document.getElementById('subtotal');
   const total = document.getElementById('total');
   const items = products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,quantity:cart[p.id]}));
+  updateSettingsNotice(localSubtotal);
   subtotal.textContent = items.length ? 'Zwischensumme: '+money(localSubtotal) : '';
   total.textContent = '';
   box.hidden = !items.length;
@@ -830,7 +884,7 @@ async function refreshShipping(localSubtotal){
     summary.className='shipping-summary';
     function selectRate(rate){
       checkoutRate = rate;
-      document.getElementById('checkoutButton').disabled = false;
+      updateSettingsNotice(data.subtotal_cents);
       summary.textContent='Zzgl. Versand: '+money(rate.price_cents);
       total.textContent='Gesamtbetrag: '+money(rate.total_cents);
     }
@@ -860,6 +914,7 @@ function openCart(){
   clearTimeout(cartToastTimer);
   document.getElementById("cartToast").textContent="";
   updateCart();
+  loadShopSettings();
   const dialog=document.getElementById("cartDialog");
   if(!dialog.open) dialog.showModal();
 }
@@ -872,8 +927,11 @@ function checkoutTotals(){
   document.getElementById('checkoutShipping').textContent='Versand: '+money(checkoutRate.price_cents);
   document.getElementById('checkoutTotal').textContent='Gesamtbetrag: '+money(checkoutRate.total_cents);
 }
-function openCheckout(){
+async function openCheckout(){
   if(!checkoutQuote || !checkoutRate || checkoutBusy) return;
+  const quote = checkoutQuote;
+  await loadShopSettings();
+  if (checkoutQuote !== quote || !checkoutRate || checkoutBusy || !document.getElementById('cartDialog').open || settingsBlock(quote.data.subtotal_cents)) return;
   document.getElementById('checkoutSuccess').hidden=true;
   checkoutForm.hidden=false;
   checkoutStatus.textContent='';
@@ -898,6 +956,8 @@ document.getElementById('checkoutDone').onclick=()=>closeCheckout(false);
 checkout.addEventListener('cancel',e=>{if(checkoutBusy)e.preventDefault();});
 checkoutForm.onsubmit=async e=>{
   e.preventDefault();if(checkoutBusy||!checkoutQuote||!checkoutRate)return;
+  const blocked = settingsBlock(checkoutQuote.data.subtotal_cents);
+  if(blocked){checkoutStatus.textContent=blocked;return;}
   const f=Object.fromEntries(new FormData(checkoutForm));
   const customer={first_name:f.first_name,last_name:f.last_name,email:f.email,street:f.street,house_number:f.house_number,address_extra:f.address_extra,postal_code:f.postal_code,city:f.city,country:'DE',note:f.note.replace(/[\r\n]+/g,' ')};
   const payload={is_test:true,customer,payment_method:f.payment_method,shipping_code:checkoutRate.code,expected_total_cents:checkoutRate.total_cents,items:checkoutQuote.items};
@@ -919,6 +979,7 @@ checkoutForm.onsubmit=async e=>{
 };
 renderProducts();
 loadProducts();
+loadShopSettings();
 </script>
 
 </body>
