@@ -247,7 +247,7 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 </section>
 <section data-view="orders" hidden>
 <h2>Bestellungen</h2>
-<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Neueste 100 Bestellungen. Testbestellungen sind ausdrücklich gekennzeichnet. Nur Testbestellungen sind bearbeitbar. Keine echten Zahlungs- oder Lageränderungen.</p>
+<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Neueste 100 Bestellungen. Testbestellungen sind ausdrücklich gekennzeichnet. Nur Testbestellungen sind bearbeitbar. Keine echten Zahlungen. Testbestellungen können den Lagerbestand verändern.</p>
 <button type="button" id="ordersLoad">Bestellungen aktualisieren</button>
 <label>Anzeige<select id="ordersFilter"><option value="all">Alle Bestellungen</option><option value="test">Testbestellungen</option><option value="real">Echte Bestellungen</option></select></label>
 <p id="ordersStatus" role="status"></p><div id="ordersList"></div></div>
@@ -280,7 +280,7 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <option value="120">2 Stunden</option>
 <option value="1440">24 Stunden</option>
 </select></label>
-<p class="muted">Die Dauer gilt später für neue unbezahlte Bestellungen. Die automatische Stornierung ist noch nicht aktiv.</p></div>
+<p class="muted">Die Dauer gilt für neue unbezahlte Testbestellungen. Abgelaufene offene Reservierungen werden automatisch freigegeben.</p></div>
 <div class="panel"><h3>Urlaubsmodus</h3>
 <label class="settings-toggle"><input type="checkbox" name="vacation_mode"> Urlaubsmodus aktivieren</label>
 <label>Urlaubsnachricht<textarea name="vacation_message" maxlength="1000"></textarea></label></div>
@@ -295,7 +295,7 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <label>Kontakt-E-Mail-Adresse<input type="email" name="contact_email" maxlength="254"></label></div>
 <button id="settingsSave" type="submit">Einstellungen speichern</button>
 <p id="settingsSaveStatus" role="status"></p>
-<p class="muted">Die Einstellungen werden gespeichert. Die automatische Lagerfreigabe folgt noch.</p>
+<p class="muted">Die Einstellungen werden gespeichert.</p>
 </form>
 </section>
 </div>
@@ -1122,6 +1122,14 @@ function orderNode(parent,tag,text){
 }
 const orderStates={pending:'Offen',confirmed:'Bestätigt',packing:'Wird verpackt',shipped:'Versendet',completed:'Abgeschlossen',cancelled:'Storniert'};
 const payStates={pending:'Zahlung ausstehend',paid:'Bezahlt',refunded:'Erstattet'};
+function updateReservationCountdown(line){
+  const seconds=Math.max(0,Math.ceil((Number(line.dataset.expiry)-Date.now())/1000));
+  line.textContent=seconds===0?'Reservierung abgelaufen – Status bitte aktualisieren.':'Reservierung: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' Min.';
+}
+setInterval(()=>{
+  if($('dashboard').hidden||document.querySelector('[data-view="orders"]').hidden)return;
+  for(const line of $('ordersList').querySelectorAll('details[open] .reservation-countdown'))updateReservationCountdown(line);
+},1000);
 function renderOrders(){
   const list=$('ordersList');list.replaceChildren();
   const filter=$('ordersFilter').value;
@@ -1139,6 +1147,17 @@ function renderOrders(){
     orderNode(card,'p',`Warenwert: ${money(o.subtotal_cents)}\nVersand: ${money(o.shipping_cents)}\nGesamt: ${money(o.total_cents)}`);
     orderNode(card,'h3','Zahlung & Versand');
     orderNode(card,'p',`Zahlungsart: ${o.payment_method==='paypal'?'PayPal':o.payment_method==='bank_transfer'?'Banküberweisung':o.payment_method}\n${payStates[o.payment_status]||o.payment_status}\nBestellstatus: ${orderStates[o.order_status]||o.order_status}\nVersand: ${o.shipping_carrier} · ${o.shipping_name}\nSendungsnummer: ${o.tracking_number||'Noch keine'}`);
+    if(o.order_status==='cancelled'){
+      const reason=o.cancellation_reason==='reservation_expired'?'Reservierung abgelaufen (automatisch)':o.cancellation_reason==='manual'?'Manuell storniert':'Nicht gespeichert';
+      const line=orderNode(card,'p','Grund: '+reason);line.className='error';line.style.fontSize='14px';
+    }else if(o.order_status==='pending'&&o.payment_status==='pending'&&Number(o.stock_reserved)===1&&o.reservation_expires_at){
+      const raw=String(o.reservation_expires_at);
+      const expiry=Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw)?raw.replace(' ','T')+'Z':raw);
+      if(Number.isFinite(expiry)){
+        const line=orderNode(card,'p','');line.className='reservation-countdown';line.dataset.expiry=String(expiry);line.style.cssText='font-size:14px;color:#d4af37;font-variant-numeric:tabular-nums';
+        updateReservationCountdown(line);
+      }
+    }
     orderNode(card,'h3','Notizen');
     orderNode(card,'p',`Kundenhinweis: ${o.customer_note||'–'}\nInterne Notiz: ${o.admin_note||'–'}`);
     if(o.is_test!==1)continue;
