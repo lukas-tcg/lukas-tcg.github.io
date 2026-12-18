@@ -37,15 +37,15 @@ export function onRequestGet() {
 
 export async function onRequestPost({ request, env }) {
 
-  if (request.headers.get("Origin") !==
-      new URL(request.url).origin) {
+  if (
+    request.headers.get("Origin") !==
+    new URL(request.url).origin
+  ) {
     return json({
       error: "Unzulässige Anfrage."
     }, 403);
   }
 
-  // Testbestellungen nur nach ausdrücklicher
-  // Freischaltung auf dem Server.
   if (env.TEST_ORDERS_ENABLED !== "true") {
     return json({
       error: "Bestellfunktion noch nicht freigeschaltet."
@@ -57,6 +57,7 @@ export async function onRequestPost({ request, env }) {
   let requestId;
   let payment;
   let shippingCode;
+  const quantities = new Map();
 
   try {
     const raw = await request.text();
@@ -116,6 +117,38 @@ export async function onRequestPost({ request, env }) {
 
     shippingCode = clean(body.shipping_code, 50);
 
+    if (
+      !Array.isArray(body.items) ||
+      body.items.length === 0 ||
+      body.items.length > 100
+    ) {
+      throw new Error("Ungültiger Warenkorb.");
+    }
+
+    for (const item of body.items) {
+
+      if (
+        !item ||
+        !Number.isSafeInteger(item.id) ||
+        item.id < 1 ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 10000
+      ) {
+        throw new Error("Ungültige Artikelmenge.");
+      }
+
+      const quantity =
+        (quantities.get(item.id) || 0) +
+        item.quantity;
+
+      if (quantity > 10000) {
+        throw new Error("Artikelmenge zu groß.");
+      }
+
+      quantities.set(item.id, quantity);
+    }
+
   } catch (error) {
     return json({
       error: error.message || "Ungültige Bestelldaten."
@@ -136,7 +169,6 @@ export async function onRequestPost({ request, env }) {
       }, 409);
     }
 
-    // Dieselbe Versandberechnung wie im Warenkorb.
     const shippingRequest = new Request(request.url, {
       method: "POST",
       headers: {
@@ -144,7 +176,10 @@ export async function onRequestPost({ request, env }) {
       },
       body: JSON.stringify({
         country: customer.country,
-        items: body.items
+        items: [...quantities].map(([id, quantity]) => ({
+          id,
+          quantity
+        }))
       })
     });
 
@@ -170,17 +205,6 @@ export async function onRequestPost({ request, env }) {
       return json({
         error: "Versandart nicht mehr verfügbar."
       }, 409);
-    }
-
-    // Artikelmengen zusammenfassen.
-    const quantities = new Map();
-
-    for (const item of body.items) {
-      quantities.set(
-        item.id,
-        (quantities.get(item.id) || 0) +
-          item.quantity
-      );
     }
 
     const ids = [...quantities.keys()];
@@ -249,8 +273,6 @@ export async function onRequestPost({ request, env }) {
       }, 422);
     }
 
-    // Der Kunde muss den aktuellen Gesamtbetrag
-    // im Bestellformular bestätigt haben.
     if (body.expected_total_cents !== total) {
       return json({
         error: "Gesamtbetrag hat sich geändert. Bitte erneut prüfen."
@@ -284,10 +306,11 @@ export async function onRequestPost({ request, env }) {
           shipping_cents,
           total_cents,
           customer_note,
-          is_test
+          is_test,
+          stock_reserved
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, 1
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1
         )
       `).bind(
         orderNumber,
@@ -314,6 +337,33 @@ export async function onRequestPost({ request, env }) {
 
     for (const p of items) {
 
+      // Lagerbestand innerhalb derselben
+      // Datenbanktransaktion reservieren.
+      // Bei einem Konflikt bricht der Trigger
+      // die gesamte Transaktion ab.
+
+      statements.push(
+        env.DB.prepare(`
+          UPDATE products
+          SET stock = CASE
+            WHEN active = 1
+              AND price_cents = ?
+              AND stock >= ?
+            THEN stock - ?
+            ELSE -1
+          END
+          WHERE id = ?
+        `).bind(
+          p.price_cents,
+          p.quantity,
+          p.quantity,
+          p.id
+        )
+      );
+
+      // Falls ein Produkt inzwischen gelöscht wurde,
+      // erzwingt die NOT-NULL-Regel einen Abbruch.
+
       statements.push(
         env.DB.prepare(`
           INSERT INTO order_items (
@@ -330,7 +380,8 @@ export async function onRequestPost({ request, env }) {
             total_cents
           ) VALUES (
             (SELECT id FROM orders WHERE order_number = ?),
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            (SELECT id FROM products WHERE id = ?),
+            ?, ?, ?, ?, ?, ?, ?, ?, ?
           )
         `).bind(
           orderNumber,
@@ -348,8 +399,10 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    // Bestellung und Positionen gemeinsam speichern.
-    // Testbestellungen verändern keinen Lagerbestand.
+    // Bestellung, Positionen und Lagerbestand
+    // gemeinsam speichern.
+    // Bei einem SQL-Fehler wird alles zurückgerollt.
+
     await env.DB.batch(statements);
 
     return json({
@@ -366,9 +419,21 @@ export async function onRequestPost({ request, env }) {
 
     console.error("Order creation failed", error);
 
-    if (String(error.message).includes("UNIQUE constraint")) {
+    const message = String(error.message);
+
+    if (message.includes("UNIQUE constraint")) {
       return json({
         error: "Bestellanfrage wurde bereits verarbeitet."
+      }, 409);
+    }
+
+    if (
+      message.includes("INSUFFICIENT_STOCK") ||
+      message.includes("CHECK constraint") ||
+      message.includes("NOT NULL constraint")
+    ) {
+      return json({
+        error: "Artikelbestand oder Preis hat sich geändert. Bitte Warenkorb aktualisieren."
       }, 409);
     }
 
