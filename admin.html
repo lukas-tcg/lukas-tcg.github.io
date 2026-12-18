@@ -68,6 +68,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #f5d875;outline-offset:3p
 .order-card ul{padding-left:22px;line-height:1.6}
 @media(max-width:500px){.quick-grid{grid-template-columns:minmax(0,1fr)}}
 .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}.dash-grid .panel{margin:0;min-width:0;padding:18px;overflow-wrap:anywhere}.dash-grid{margin-bottom:20px}#dashChart svg{display:block;width:100%;height:auto}#dashLow p{overflow-wrap:anywhere}
+.settings-toggle{display:flex;align-items:center;gap:12px;margin:12px 0 20px}.settings-toggle input{width:20px;height:20px;margin:0;accent-color:#d4af37}#settingsForm h3{margin-top:0}
 </style>
 </head>
 
@@ -266,7 +267,27 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 </section>
 <section data-view="settings" hidden>
 <h2>Einstellungen</h2>
-<div class="panel"><p class="muted">Hier ist Platz für weitere Shop-Einstellungen. Noch keine zusätzlichen Einstellungen verfügbar.</p></div>
+<p id="settingsStatus" role="status"></p>
+<form id="settingsForm" hidden>
+<div class="panel"><h3>Bestellungen</h3>
+<label>Mindestbestellwert (€)<input name="minimum_order_cents" inputmode="decimal" required></label>
+<p class="muted">0,00 € bedeutet kein Mindestbestellwert.</p></div>
+<div class="panel"><h3>Urlaubsmodus</h3>
+<label class="settings-toggle"><input type="checkbox" name="vacation_mode"> Urlaubsmodus aktivieren</label>
+<label>Urlaubsnachricht<textarea name="vacation_message" maxlength="1000"></textarea></label></div>
+<div class="panel"><h3>Hinweisbanner</h3>
+<label class="settings-toggle"><input type="checkbox" name="banner_active"> Hinweisbanner anzeigen</label>
+<label>Bannertext<textarea name="banner_text" maxlength="1000"></textarea></label></div>
+<div class="panel"><h3>Kostenloser Versand</h3>
+<label class="settings-toggle"><input type="checkbox" name="free_shipping_active"> Kostenlosen Versand aktivieren</label>
+<label>Ab Bestellwert (€)<input name="free_shipping_min_cents" inputmode="decimal" required></label></div>
+<div class="panel"><h3>Allgemeine Informationen</h3>
+<label>Bearbeitungszeit<input name="processing_time" maxlength="100"></label>
+<label>Kontakt-E-Mail-Adresse<input type="email" name="contact_email" maxlength="254"></label></div>
+<button id="settingsSave" type="submit">Einstellungen speichern</button>
+<p id="settingsSaveStatus" role="status"></p>
+<p class="muted">Die Einstellungen werden gespeichert. Die Anbindung an den öffentlichen Shop folgt noch.</p>
+</form>
 </section>
 </div>
 </div>
@@ -1212,6 +1233,53 @@ async function loadDashboard(){
   }catch(e){if(version!==dashVersion)return;if(e.status===401){showLogin(e.message);return;}$('dashStatus').textContent=e.message;}
 }
 
+let settingsVersion = 0;
+function clearSettings(){
+  settingsVersion++;
+  $('settingsForm').hidden=true;
+  $('settingsForm').reset();
+  $('settingsSave').disabled=false;
+  $('settingsStatus').textContent='';
+  $('settingsSaveStatus').textContent='';
+}
+const settingsMoney=['minimum_order_cents','free_shipping_min_cents'];
+const settingsSwitch=['vacation_mode','banner_active','free_shipping_active'];
+const settingsText=['vacation_message','banner_text','processing_time','contact_email'];
+async function loadSettings(){
+  clearSettings();const version=settingsVersion;
+  $('settingsStatus').textContent='Einstellungen werden geladen …';
+  try{
+    const d=await api('settings');if(version!==settingsVersion)return;
+    if(d.success!==true||!d.settings)throw new Error('Ungültige Einstellungen.');
+    const f=$('settingsForm').elements;
+    for(const k of settingsMoney)f.namedItem(k).value=(d.settings[k]/100).toFixed(2).replace('.',',');
+    for(const k of settingsSwitch)f.namedItem(k).checked=d.settings[k]===1;
+    for(const k of settingsText)f.namedItem(k).value=d.settings[k]||'';
+    $('settingsStatus').textContent='';$('settingsForm').hidden=false;
+  }catch(e){if(version!==settingsVersion)return;if(e.status===401){showLogin(e.message);return;}$('settingsStatus').textContent=e.message;}
+}
+$('settingsForm').addEventListener('submit',async e=>{
+  e.preventDefault();const version=settingsVersion;
+  const f=$('settingsForm').elements, data={}, status=$('settingsSaveStatus');
+  status.className='muted';status.textContent='';
+  try{
+    for(const k of settingsMoney){
+      const v=f.namedItem(k).value.trim().replace(',','.');
+      if(!/^\d+(?:\.\d{1,2})?$/.test(v))throw new Error('Bitte gültige Eurobeträge eingeben.');
+      const [whole, fraction='']=v.split('.');
+      data[k]=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+      if(!Number.isSafeInteger(data[k])||data[k]>100000000||(k==='free_shipping_min_cents'&&data[k]===0))throw new Error('Bitte gültige Betragsgrenzen eingeben.');
+    }
+    for(const k of settingsSwitch)data[k]=f.namedItem(k).checked?1:0;
+    for(const k of settingsText)data[k]=f.namedItem(k).value.trim();
+    $('settingsSave').disabled=true;status.textContent='Wird gespeichert …';
+    const d=await api('settings','PUT',data);if(version!==settingsVersion)return;
+    if(d.success!==true)throw new Error('Speichern fehlgeschlagen.');
+    status.className='success';status.textContent='Shop-Einstellungen gespeichert.';
+  }catch(err){if(version!==settingsVersion)return;if(err.status===401){showLogin(err.message);return;}status.className='error';status.textContent=err.message;}
+  finally{if(version===settingsVersion)$('settingsSave').disabled=false;}
+});
+
 function selectPage(page) {
   const views = document.querySelectorAll('[data-view]');
   if (!Array.from(views).some(v => v.dataset.view === page)) return;
@@ -1222,6 +1290,8 @@ function selectPage(page) {
   }
   if (page === 'home' && !$('dashboard').hidden) loadDashboard();
   else clearDashboard();
+  if (page === 'settings') loadSettings();
+  else clearSettings();
   if (page !== 'orders') clearOrders();
   else loadOrders();
   if (page === 'shipping' && $('shippingForm').hidden && !$('shippingLoad').disabled) loadShipping();
