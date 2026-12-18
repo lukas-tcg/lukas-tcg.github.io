@@ -1129,16 +1129,27 @@ function renderOrders(){
       el.value=value||'';return el;
     }
     const payment=field('Zahlungsstatus','select',o.payment_status,payStates);
-    const status=field('Bestellstatus','select',o.order_status,orderStates);
+    const normalStates=Object.fromEntries(Object.entries(orderStates).filter(([key])=>key!=='cancelled'));
+    const locked=o.order_status==='cancelled'||o.order_status==='completed'||o.order_status==='shipped'||!!o.shipped_at;
+    const status=field('Bestellstatus','select',o.order_status,locked?{[o.order_status]:orderStates[o.order_status]}:normalStates);
+    status.disabled=locked;
     const tracking=field('Sendungsnummer','input',o.tracking_number);tracking.maxLength=150;
     const note=field('Interne Notiz','textarea',o.admin_note);note.maxLength=5000;
     const save=orderNode(form,'button','Änderungen speichern');save.type='submit';
     const message=orderNode(form,'p','');message.setAttribute('role','status');
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();
+    let cancel=null;
+    if(!locked){
+      cancel=orderNode(form,'button','Bestellung stornieren');cancel.type='button';
+      cancel.style.cssText='margin-top:16px;background:transparent;color:#ff7777;border:1px solid #d65b5b;';
+      cancel.addEventListener('click',()=>{
+        if(confirm('Bestellung wirklich stornieren? Reservierte Artikel werden zurückgebucht. Die Stornierung kann nicht rückgängig gemacht werden. Nicht gespeicherte Änderungen werden verworfen. Es erfolgt keine Rückzahlung.'))persist(true);
+      });
+    }
+    form.addEventListener('submit',event=>{event.preventDefault();persist(false);});
+    async function persist(cancelling){
       const version=orderVersion;
-      const payload={id:o.id,payment_status:payment.value,order_status:status.value,tracking_number:tracking.value,admin_note:note.value};
-      const controls=[payment,status,tracking,note,save];controls.forEach(el=>el.disabled=true);
+      const payload={id:o.id,payment_status:cancelling?o.payment_status:payment.value,order_status:cancelling?'cancelled':status.value,tracking_number:cancelling?(o.tracking_number||''):tracking.value,admin_note:cancelling?(o.admin_note||''):note.value};
+      const controls=[payment,status,tracking,note,save,cancel].filter(Boolean);controls.forEach(el=>el.disabled=true);
       message.textContent='Wird gespeichert …';
       try{
         const result=await api('orders','PUT',payload);
@@ -1146,13 +1157,13 @@ function renderOrders(){
         if(result.success!==true)throw new Error('Speichern fehlgeschlagen.');
         Object.assign(o,payload);
         card.querySelector('summary').textContent=`TESTBESTELLUNG · #${o.id} · ${money(o.total_cents)} · ${orderStates[o.order_status]} · ${o.first_name} ${o.last_name}`;
-        await loadOrders(o.id,'Änderungen gespeichert. ');
+        await loadOrders(o.id,cancelling?'Bestellung storniert. ':'Änderungen gespeichert. ');
       }catch(e){
         if(version!==orderVersion||!form.isConnected)return;
         if(e.status===401){showLogin(e.message);return;}
         message.textContent=e.message;
-      }finally{controls.forEach(el=>el.disabled=false);}
-    });
+      }finally{controls.forEach(el=>el.disabled=false);status.disabled=locked;}
+    }
   }
 }
 async function loadOrders(openId=null,prefix=''){
