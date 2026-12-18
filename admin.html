@@ -113,7 +113,7 @@ maxlength="1024" required>
 </nav>
 <div class="admin-content">
 <section data-view="home">
-<h2>Dashboard</h2><p class="muted">Dein Shop im Überblick · echte Bestellungen getrennt von Tests</p><button id="dashRefresh" type="button">Aktualisieren</button><p id="dashStatus" role="status" class="muted"></p><div class="dash-grid"><div class="panel"><div class="muted">Tagesumsatz</div><div class="stat" id="dash-today">–</div></div><div class="panel"><div class="muted">Monatsumsatz</div><div class="stat" id="dash-month">–</div></div><div class="panel"><div class="muted">Offene Bestellungen</div><div class="stat" id="dash-open">–</div></div><div class="panel"><div class="muted">Zahlung ausstehend</div><div class="stat" id="dash-unpaid">–</div></div><div class="panel"><div class="muted">Versandbereit</div><div class="stat" id="dash-ready">–</div></div><div class="panel"><div class="muted">Aktive Produkte</div><div class="stat" id="dash-active">–</div></div><div class="panel"><div class="muted">Ausverkauft</div><div class="stat" id="dash-soldout">–</div></div><div class="panel"><div class="muted">Verfügbare Artikel</div><div class="stat" id="dash-stock">–</div></div><div class="panel"><div class="muted">Lagerwarenwert</div><div class="stat" id="dash-value">–</div></div><div class="panel"><div class="muted">Testbestellungen</div><div class="stat" id="dash-tests">–</div></div></div><div class="panel"><h3>Umsatzentwicklung · letzte 30 Tage</h3><p class="muted">Bezahlter Bestellwert inklusive Versand, kein Gewinn.</p><div id="dashChart"></div></div><div class="panel"><h3>Niedriger Lagerbestand</h3><p class="muted">Aktive Produkte mit maximal 2 Stück · bis zu 20 Einträge</p><div id="dashLow"></div></div></section>
+<h2>Dashboard</h2><p class="muted">Dein Shop im Überblick</p><p id="dashStatus" role="status" class="muted"></p><div class="dash-grid"><div class="panel"><div class="muted">Tagesumsatz</div><div class="stat" id="dash-today">–</div></div><div class="panel"><div class="muted">Monatsumsatz</div><div class="stat" id="dash-month">–</div></div><div class="panel"><div class="muted">Offene Bestellungen</div><div class="stat" id="dash-open">–</div></div><div class="panel"><div class="muted">Zahlung ausstehend</div><div class="stat" id="dash-unpaid">–</div></div><div class="panel"><div class="muted">Versandbereit</div><div class="stat" id="dash-ready">–</div></div><div class="panel"><div class="muted">Aktive Produkte</div><div class="stat" id="dash-active">–</div></div><div class="panel"><div class="muted">Ausverkauft</div><div class="stat" id="dash-soldout">–</div></div><div class="panel"><div class="muted">Verfügbare Artikel</div><div class="stat" id="dash-stock">–</div></div><div class="panel"><div class="muted">Lagerwarenwert</div><div class="stat" id="dash-value">–</div></div></div><div class="panel"><h3>Umsatzentwicklung · letzte 30 Tage</h3><p class="muted">Bezahlter Bestellwert inklusive Versand, kein Gewinn.</p><div id="dashChart"></div></div><div class="panel"><h3>Niedriger Lagerbestand</h3><p class="muted">Aktive Produkte mit maximal 2 Stück · bis zu 20 Einträge</p><div id="dashLow"></div></div></section>
 <section data-view="products" hidden>
 <h2>Produkte &amp; Lagerbestand</h2>
 <div class="grid">
@@ -1185,16 +1185,16 @@ function clearDashboard(){
   ++dashVersion;
   for(const el of document.querySelectorAll('[id^="dash-"]'))el.textContent='–';
   $('dashChart').replaceChildren();$('dashLow').replaceChildren();
-  $('dashStatus').textContent='';$('dashRefresh').disabled=false;
+  $('dashStatus').textContent='';
 }
 async function loadDashboard(){
   clearDashboard();const version=dashVersion;
-  $('dashRefresh').disabled=true;$('dashStatus').textContent='Statistiken werden geladen …';
+  $('dashStatus').textContent='Statistiken werden geladen …';
   try{
     const d=await api('dashboard');if(version!==dashVersion)return;
     if(d.success!==true||!Array.isArray(d.revenue_history)||!Array.isArray(d.low_stock))throw new Error('Ungültige Dashboard-Daten.');
     const o=d.orders,p=d.products,r=d.revenue;
-    const values={today:money(r.today_cents),month:money(r.month_cents),open:o.open_orders,unpaid:o.unpaid_orders,ready:o.ready_to_ship,active:p.active_products,soldout:p.sold_out_products,stock:p.total_stock,value:money(p.inventory_value_cents),tests:o.test_orders};
+    const values={today:money(r.today_cents),month:money(r.month_cents),open:o.open_orders,unpaid:o.unpaid_orders,ready:o.ready_to_ship,active:p.active_products,soldout:p.sold_out_products,stock:p.total_stock,value:money(p.inventory_value_cents)};
     for(const [k,v] of Object.entries(values))$('dash-'+k).textContent=String(v);
     const history=d.revenue_history;
     const ns='http://www.w3.org/2000/svg';
@@ -1210,9 +1210,7 @@ async function loadDashboard(){
     if(!d.low_stock.length)$('dashLow').textContent='Keine Produkte mit niedrigem Lagerbestand.';
     $('dashStatus').textContent='Aktualisiert: '+new Date(d.updated_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'});
   }catch(e){if(version!==dashVersion)return;if(e.status===401){showLogin(e.message);return;}$('dashStatus').textContent=e.message;}
-  finally{if(version===dashVersion)$('dashRefresh').disabled=false;}
 }
-$('dashRefresh').onclick=loadDashboard;
 
 function selectPage(page) {
   const views = document.querySelectorAll('[data-view]');
