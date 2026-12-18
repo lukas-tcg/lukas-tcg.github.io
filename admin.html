@@ -272,6 +272,15 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <div class="panel"><h3>Bestellungen</h3>
 <label>Mindestbestellwert (€)<input name="minimum_order_cents" inputmode="decimal" required></label>
 <p class="muted">0,00 € bedeutet kein Mindestbestellwert.</p></div>
+<div class="panel"><h3>Lagerreservierung</h3>
+<label>Reservierungsdauer<select name="reservation_minutes" required>
+<option value="15">15 Minuten</option>
+<option value="30" selected>30 Minuten (Standard)</option>
+<option value="60">60 Minuten</option>
+<option value="120">2 Stunden</option>
+<option value="1440">24 Stunden</option>
+</select></label>
+<p class="muted">Die Dauer gilt später für neue unbezahlte Bestellungen. Die automatische Stornierung ist noch nicht aktiv.</p></div>
 <div class="panel"><h3>Urlaubsmodus</h3>
 <label class="settings-toggle"><input type="checkbox" name="vacation_mode"> Urlaubsmodus aktivieren</label>
 <label>Urlaubsnachricht<textarea name="vacation_message" maxlength="1000"></textarea></label></div>
@@ -286,7 +295,7 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <label>Kontakt-E-Mail-Adresse<input type="email" name="contact_email" maxlength="254"></label></div>
 <button id="settingsSave" type="submit">Einstellungen speichern</button>
 <p id="settingsSaveStatus" role="status"></p>
-<p class="muted">Die Einstellungen werden gespeichert. Die Anbindung an den öffentlichen Shop folgt noch.</p>
+<p class="muted">Die Einstellungen werden gespeichert. Die automatische Lagerfreigabe folgt noch.</p>
 </form>
 </section>
 </div>
@@ -1255,6 +1264,14 @@ async function loadSettings(){
     for(const k of settingsMoney)f.namedItem(k).value=(d.settings[k]/100).toFixed(2).replace('.',',');
     for(const k of settingsSwitch)f.namedItem(k).checked=d.settings[k]===1;
     for(const k of settingsText)f.namedItem(k).value=d.settings[k]||'';
+    const minutes=d.settings.reservation_minutes;
+    if(!Number.isSafeInteger(minutes)||minutes<15||minutes>1440)throw new Error('Ungültige Reservierungsdauer vom Server.');
+    const reservation=f.namedItem('reservation_minutes');
+    for(const option of [...reservation.options])if(option.dataset.custom==='1')option.remove();
+    if(![...reservation.options].some(o=>o.value===String(minutes))){
+      const option=new Option(minutes+' Minuten (gespeichert)',String(minutes));option.dataset.custom='1';reservation.add(option);
+    }
+    reservation.value=String(minutes);
     $('settingsStatus').textContent='';$('settingsForm').hidden=false;
   }catch(e){if(version!==settingsVersion)return;if(e.status===401){showLogin(e.message);return;}$('settingsStatus').textContent=e.message;}
 }
@@ -1272,6 +1289,8 @@ $('settingsForm').addEventListener('submit',async e=>{
     }
     for(const k of settingsSwitch)data[k]=f.namedItem(k).checked?1:0;
     for(const k of settingsText)data[k]=f.namedItem(k).value.trim();
+    data.reservation_minutes=Number(f.namedItem('reservation_minutes').value);
+    if(!Number.isSafeInteger(data.reservation_minutes)||data.reservation_minutes<15||data.reservation_minutes>1440)throw new Error('Bitte eine gültige Reservierungsdauer auswählen.');
     $('settingsSave').disabled=true;status.textContent='Wird gespeichert …';
     const d=await api('settings','PUT',data);if(version!==settingsVersion)return;
     if(d.success!==true)throw new Error('Speichern fehlgeschlagen.');
