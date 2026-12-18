@@ -416,6 +416,10 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 .shop-message{padding:12px 5%;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
 #vacationNotice{background:#302515;color:#f5d68a;border-bottom:1px solid var(--gold)}
 #cartSettingsNotice{margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#freeShippingBanner{background:var(--gold);color:#111;text-align:center;padding:9px 12px;font-weight:bold;font-size:14px}
+#freeShippingProgress{border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;color:var(--gold);font-size:14px}
+#freeShippingProgress progress{display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--gold)}
+#freeShippingProgress.achieved{color:#8bd49b}#freeShippingProgress.achieved progress{accent-color:#8bd49b}
 </style>
 </head>
 <body>
@@ -424,6 +428,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   LUKAS_TCG – Unser Onlineshop entsteht!
 </div>
 
+<div id="freeShippingBanner" role="status" hidden></div>
 <div id="shopBanner" class="notice shop-message" role="status" hidden></div>
 <div id="vacationNotice" class="shop-message" role="status" hidden></div>
 <header>
@@ -585,6 +590,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
   <p class="demo">Demo-Warenkorb – keine echte Bestellung.</p>
   <div id="cartItems"></div>
   <div class="shipping-summary" id="subtotal"></div>
+  <div id="freeShippingProgress" hidden><div id="freeShippingMessage" role="status"></div><progress id="freeShippingBar" aria-label="Fortschritt zum kostenlosen Versand" max="100" value="0"></progress><div id="freeShippingAmount" class="details"></div></div>
   <div id="shippingBox" class="shipping-box" aria-live="polite" hidden></div>
   <div class="total" id="total"></div>
   <p id="cartSettingsNotice" class="demo" role="status" hidden></p>
@@ -645,7 +651,26 @@ function settingsBlock(subtotal) {
   if (subtotal < shopSettings.minimum_order_cents) return 'Mindestbestellwert: ' + money(shopSettings.minimum_order_cents) + '. Es fehlen noch ' + money(shopSettings.minimum_order_cents - subtotal) + '.';
   return '';
 }
+function updateFreeShipping(subtotal) {
+  const banner = document.getElementById('freeShippingBanner');
+  const panel = document.getElementById('freeShippingProgress');
+  const quote = checkoutQuote?.data;
+  const source = quote || shopSettings;
+  const threshold = source?.free_shipping_min_cents;
+  const active = source?.free_shipping_active === true && Number.isSafeInteger(threshold) && threshold > 0;
+  banner.hidden = !active;
+  panel.hidden = !active;
+  if (!active) return;
+  banner.textContent = '📦 Kostenloser Versand ab ' + money(threshold) + ' Bestellwert innerhalb Deutschlands!';
+  const remaining = Math.max(0, threshold - subtotal);
+  const achieved = remaining === 0 && quote?.free_shipping === true && quote.options.every(o=>o.price_cents===0);
+  panel.classList.toggle('achieved', achieved);
+  document.getElementById('freeShippingMessage').textContent = achieved ? '✓ Du hast kostenlosen Versand freigeschaltet!' : remaining > 0 ? '📦 Nur noch ' + money(remaining) + ' bis zum kostenlosen Versand!' : 'Versandfreigrenze erreicht – Versandberechnung wird geprüft.';
+  document.getElementById('freeShippingBar').value = Math.min(100, Math.max(0, subtotal / threshold * 100));
+  document.getElementById('freeShippingAmount').textContent = money(subtotal) + ' von ' + money(threshold);
+}
 function updateSettingsNotice(subtotal) {
+  updateFreeShipping(subtotal);
   const message = settingsBlock(subtotal);
   const el = document.getElementById('cartSettingsNotice');
   el.textContent = message;
@@ -662,6 +687,9 @@ async function loadShopSettings() {
     if (!response.ok || data.success !== true || !v || !Number.isSafeInteger(v.minimum_order_cents) || v.minimum_order_cents < 0 || !['vacation_mode','banner_active'].every(k=>typeof v[k]==='boolean') || !['vacation_message','banner_text','processing_time','contact_email'].every(k=>typeof v[k]==='string')) throw new Error('Settings');
     if (requestId !== settingsRequest) return false;
     shopSettings = v;
+    if (checkoutQuote && (checkoutQuote.data.free_shipping_active !== v.free_shipping_active || checkoutQuote.data.free_shipping_min_cents !== v.free_shipping_min_cents)) {
+      refreshShipping(products.reduce((sum,p)=>sum+p.price*(cart[p.id]||0),0));
+    }
   } catch {
     if (requestId !== settingsRequest) return false;
     shopSettings = null;
@@ -885,7 +913,7 @@ async function refreshShipping(localSubtotal){
     function selectRate(rate){
       checkoutRate = rate;
       updateSettingsNotice(data.subtotal_cents);
-      summary.textContent='Zzgl. Versand: '+money(rate.price_cents);
+      summary.textContent='Versand: '+(rate.price_cents===0?'Kostenlos':money(rate.price_cents));
       total.textContent='Gesamtbetrag: '+money(rate.total_cents);
     }
     const selected=data.options.find(o=>o.tracked===shippingPreference)||data.options[0];
@@ -895,7 +923,7 @@ async function refreshShipping(localSubtotal){
       radio.addEventListener('change',()=>{if(radio.checked){shippingPreference=rate.tracked;selectRate(rate);}});
       const text=document.createElement('span'); text.textContent=rate.name;
       const detail=document.createElement('small'); detail.textContent=rate.carrier+(rate.tracked?' · Mit Sendungsnummer':''); text.append(detail);
-      const price=document.createElement('strong'); price.textContent=money(rate.price_cents);
+      const price=document.createElement('strong'); price.textContent=rate.price_cents===0?'Kostenlos':money(rate.price_cents);
       label.append(radio,text,price); box.append(label);
     }
     box.append(summary); selectRate(selected);
@@ -924,7 +952,7 @@ const checkoutForm = document.getElementById('checkoutForm');
 const checkoutStatus = document.getElementById('checkoutStatus');
 function checkoutTotals(){
   document.getElementById('checkoutSubtotal').textContent='Zwischensumme: '+money(checkoutQuote.data.subtotal_cents);
-  document.getElementById('checkoutShipping').textContent='Versand: '+money(checkoutRate.price_cents);
+  document.getElementById('checkoutShipping').textContent='Versand: '+(checkoutRate.price_cents===0?'Kostenlos':money(checkoutRate.price_cents));
   document.getElementById('checkoutTotal').textContent='Gesamtbetrag: '+money(checkoutRate.total_cents);
 }
 async function openCheckout(){
@@ -945,7 +973,7 @@ async function openCheckout(){
     const radio=document.createElement('input');radio.type='radio';radio.name='checkoutShippingRate';radio.value=rate.code;radio.checked=rate.code===checkoutRate.code;
     radio.onchange=()=>{if(radio.checked){checkoutRate=rate;shippingPreference=rate.tracked;checkoutTotals();}};
     const name=document.createElement('span');name.textContent=rate.name+' · '+rate.carrier;
-    const price=document.createElement('strong');price.textContent=money(rate.price_cents);label.append(radio,name,price);rates.append(label);
+    const price=document.createElement('strong');price.textContent=rate.price_cents===0?'Kostenlos':money(rate.price_cents);label.append(radio,name,price);rates.append(label);
   }
   checkoutTotals();document.getElementById('cartDialog').close();checkout.showModal();checkout.scrollTop=0;
 }
