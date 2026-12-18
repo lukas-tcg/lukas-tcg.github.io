@@ -297,6 +297,13 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <p id="settingsSaveStatus" role="status"></p>
 <p class="muted">Die Einstellungen werden gespeichert.</p>
 </form>
+<div class="panel" id="emailPanel">
+  <h3 style="margin:0 0 10px">E-Mail-System</h3>
+  <p class="muted" style="font-size:14px;margin:0 0 12px">Brevo · Testbetrieb</p>
+  <button type="button" id="emailTest" style="margin:0;padding:10px 14px;font-size:14px">Test-E-Mail senden</button>
+  <p class="muted" style="font-size:13px;margin:10px 0 0">Versand nur an deine hinterlegte Absenderadresse.</p>
+  <p id="emailTestStatus" role="status" aria-live="polite" style="font-size:14px;margin:8px 0 0" hidden></p>
+</div>
 </section>
 </div>
 </div>
@@ -1316,6 +1323,28 @@ $('settingsForm').addEventListener('submit',async e=>{
     status.className='success';status.textContent='Shop-Einstellungen gespeichert.';
   }catch(err){if(version!==settingsVersion)return;if(err.status===401){showLogin(err.message);return;}status.className='error';status.textContent=err.message;}
   finally{if(version===settingsVersion)$('settingsSave').disabled=false;}
+});
+
+$('emailTest').addEventListener('click', async () => {
+  const button = $('emailTest');
+  const status = $('emailTestStatus');
+  if (button.disabled) return;
+  button.disabled = true;
+  status.hidden = false;
+  status.className = 'muted';
+  status.textContent = 'Test-E-Mail wird gesendet …';
+  try {
+    const result = await api('test-email', 'POST', {});
+    if (result.success !== true) throw new Error('Versand konnte nicht bestätigt werden.');
+    status.className = 'success';
+    status.textContent = 'Von Brevo angenommen. Bitte Postfach und Spam-Ordner prüfen.';
+  } catch (error) {
+    if (error.status === 401) { showLogin(error.message); return; }
+    status.className = 'error';
+    status.textContent = error.message || 'Versand fehlgeschlagen.';
+  } finally {
+    setTimeout(() => { button.disabled = false; }, 30000);
+  }
 });
 
 function selectPage(page) {
