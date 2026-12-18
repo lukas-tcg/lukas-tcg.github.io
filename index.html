@@ -453,6 +453,9 @@ main{min-height:55vh}
 .ankauf-teaser{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px 26px;border:1px solid var(--gold);border-radius:12px;background:linear-gradient(120deg,#292012,#151515)}
 .ankauf-teaser h2{font-size:clamp(20px,3vw,26px);margin:5px 0}.ankauf-teaser p{color:#ccc;margin:0;font-size:14px}.ankauf-teaser .btn{flex-shrink:0;text-align:center}
 @media(max-width:750px){.ankauf-teaser{flex-direction:column;align-items:stretch;gap:14px;padding:18px;text-align:center}}
+#navigation .category-branch{margin-left:12px;border-left:1px solid var(--border);padding-left:8px}
+#navigation .category-branch a{padding-left:16px;font-size:14px;overflow-wrap:anywhere}
+#navigation summary{display:list-item;list-style-position:inside}
 </style>
 </head>
 <body>
@@ -481,7 +484,7 @@ main{min-height:55vh}
 </div>
 </header>
 <dialog id="navigation" aria-labelledby="navigationTitle"><div class="cart-head"><strong id="navigationTitle" class="gold">LUKAS_TCG · Menü</strong><button type="button" class="close" aria-label="Menü schließen" onclick="document.getElementById('navigation').close()">×</button></div><nav>
-<a href="#/startseite">Startseite</a><button type="button" onclick="menuCategory('Alle')">Alle Produkte</button><details><summary>Kategorien ▾</summary><button type="button" onclick="menuCategory('Einzelkarten')">Einzelkarten</button><button type="button" onclick="menuCategory('Sealed')">Sealed-Produkte</button></details><hr><a href="#/ankauf">Ankauf</a><a href="#/bewertungen">Bewertungen</a><a href="#/ueber-mich">Über mich</a><a href="#/kontakt">Kontakt</a><hr><a href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Whatnot ↗</a><a href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Cardmarket ↗</a></nav></dialog>
+<a href="#/startseite">Startseite</a><button type="button" onclick="menuCategory('Alle')">Alle Produkte</button><details id="categoryMenu"><summary>Kategorien</summary><details class="category-branch"><summary>Einzelkarten</summary><a href="#/einzelkarten">Alle Einzelkarten</a><div id="singleCategories"></div></details><details class="category-branch"><summary>Sealed-Produkte</summary><a href="#/sealed">Alle Sealed-Produkte</a><div id="sealedCategories"></div></details><p id="categoryStatus" class="details" role="status"></p></details><hr><a href="#/ankauf">Ankauf</a><a href="#/bewertungen">Bewertungen</a><a href="#/ueber-mich">Über mich</a><a href="#/kontakt">Kontakt</a><hr><a href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Whatnot ↗</a><a href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Cardmarket ↗</a></nav></dialog>
 
 <main>
 <div class="hero" id="start">
@@ -624,6 +627,28 @@ main{min-height:55vh}
 </dialog>
 <script>
 let products = [];
+let shopCategories = [];
+let categoryState = 'loading';
+let currentSubcategory = null;
+async function loadCategories(){
+  const status=document.getElementById('categoryStatus');
+  status.textContent='Kategorien werden geladen …';
+  try {
+    const response=await fetch('/api/categories',{cache:'no-store'});
+    const data=await response.json();
+    if(!response.ok || data.success!==true || !Array.isArray(data.categories)) throw new Error('Kategorien');
+    shopCategories=data.categories.filter(c=>c && Number.isSafeInteger(c.id) && c.id>0 && ['Einzelkarten','Sealed'].includes(c.category) && typeof c.name==='string' && Number.isSafeInteger(c.sort_order)).sort((a,b)=>a.sort_order-b.sort_order||a.id-b.id);
+    categoryState='ready'; status.textContent='';
+  } catch { shopCategories=[]; categoryState='error'; status.textContent='Unterkategorien konnten nicht geladen werden. Bitte Seite neu laden.'; }
+  for(const [id,category] of [['singleCategories','Einzelkarten'],['sealedCategories','Sealed']]){
+    const target=document.getElementById(id); target.replaceChildren();
+    for(const c of shopCategories.filter(c=>c.category===category)){
+      const a=document.createElement('a'); a.href='#/kategorie/'+c.id; a.textContent=c.name;
+      a.addEventListener('click',e=>{e.preventDefault();navigatePage('kategorie/'+c.id);}); target.append(a);
+    }
+  }
+  if(/^#\/kategorie\//.test(location.hash)){ currentPage=null; showPage(); }
+}
 let highlightSelection = [];
 let cart = {};
 let loadState = "loading";
@@ -748,13 +773,18 @@ function setLanguage(code){
 }
 function resetFilters(){
   document.getElementById('search').value='';
-  document.getElementById('category').value=currentPage==='einzelkarten'?'Einzelkarten':currentPage==='sealed'?'Sealed':'Alle';
+  document.getElementById('category').value=currentSubcategory?.category || (currentPage==='einzelkarten'?'Einzelkarten':currentPage==='sealed'?'Sealed':'Alle');
   document.getElementById('language').value='Alle';
   document.getElementById('setFilter').value='';
   document.getElementById('sort').value='default';
   renderProducts();
 }
 function renderProducts(){
+  if(currentPage?.startsWith('kategorie/') && !currentSubcategory){
+    document.getElementById('resultCount').textContent='';
+    document.getElementById('products').textContent=categoryState==='loading'?'Kategorie wird geladen …':'Diese Kategorie ist nicht verfügbar. Bitte wähle eine andere Kategorie im Menü.';
+    return;
+  }
   const query = document.getElementById("search").value.toLowerCase();
   const category = document.getElementById("category").value;
   const sort = document.getElementById("sort").value;
@@ -763,8 +793,9 @@ function renderProducts(){
   document.querySelectorAll('.language-card').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===language)));
   if(loadState !== "ready") { document.getElementById("products").textContent = loadState === "loading" ? "Produkte werden geladen …" : "Produkte konnten nicht geladen werden. Bitte lade die Seite erneut."; return; }
   let filtered = products.filter(p =>
-    [p.name,p.details,p.description,p.category].join(" ").toLowerCase().includes(query) &&
+    [p.name,p.details,p.description,p.category,p.subcategory_name].join(" ").toLowerCase().includes(query) &&
     (category === "Alle" || p.category === category) &&
+    (!currentSubcategory || p.subcategory_id === currentSubcategory.id) &&
     (language === "Alle" || languageCode(p.language) === language) &&
     (!set || String(p.set_name??"").trim() === set)
   );
@@ -816,7 +847,7 @@ function renderHighlights(){
 }
 function menuCategory(category){navigation.close();navigatePage(category==='Einzelkarten'?'einzelkarten':category==='Sealed'?'sealed':'shop');}
 const navigation=document.getElementById('navigation');
-document.getElementById('menuButton').onclick=()=>navigation.showModal();
+document.getElementById('menuButton').onclick=()=>{navigation.querySelectorAll('details').forEach(d=>d.open=false);navigation.showModal();};
 navigation.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>navigation.close()));
 navigation.addEventListener('click',e=>{if(e.target===navigation){const r=navigation.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)navigation.close();}});
 const filterToggle=document.getElementById('filterToggle');
@@ -837,15 +868,19 @@ function showPage(){
   const requested=location.hash.slice(1).replace(/^\//,'');
   const alias={start:'startseite',community:'ueber-mich'};
   const candidate=alias[requested]||requested;
-  const page=Object.prototype.hasOwnProperty.call(pageViews,candidate)?candidate:'startseite';
-  const visible=pageViews[page];
+  const match=/^kategorie\/([1-9][0-9]*)$/.exec(candidate);
+  const sub=match ? shopCategories.find(c=>c.id===Number(match[1])) : null;
+  const page=match ? candidate : Object.prototype.hasOwnProperty.call(pageViews,candidate)?candidate:'startseite';
+  const visible=match ? ['shop'] : pageViews[page];
+  const changed=currentPage!==page || currentSubcategory!==sub;
+  currentSubcategory=sub || null;
   for(const id of ['start','highlights','bewertungen','ankaufHinweis','shop','ankauf','community','contactPage']) document.getElementById(id).hidden=!visible.includes(id);
-  if(currentPage!==page){
+  if(changed){
     currentPage=page;
     resetFilters();
-    document.getElementById('category').value=page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed':'Alle';
-    document.getElementById('category').disabled=page==='einzelkarten'||page==='sealed';
-    document.querySelector('#shop h2').textContent=page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed-Produkte':'Unsere Produkte';
+    document.getElementById('category').value=sub?.category || (page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed':'Alle');
+    document.getElementById('category').disabled=!!match||page==='einzelkarten'||page==='sealed';
+    document.querySelector('#shop h2').textContent=match?(sub?.name || (categoryState==='loading'?'Kategorie wird geladen …':'Kategorie nicht verfügbar')):page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed-Produkte':'Unsere Produkte';
     document.getElementById('filterPanel').hidden=true;
     filterToggle.setAttribute('aria-expanded','false');
     renderProducts();
@@ -1064,6 +1099,7 @@ showPage();
 renderHighlights();
 loadProducts();
 loadHighlights();
+loadCategories();
 loadShopSettings();
 </script>
 
