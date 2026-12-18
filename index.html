@@ -502,7 +502,7 @@ main{min-height:55vh}
 </div>
 </div>
 
-<section id="highlights"><div class="eyebrow">AUS MEINEM SHOP</div><h2>Produkt-Highlights</h2><p class="subtitle">Meine aktuellen Empfehlungen für deine Sammlung.</p><div id="highlightProducts" class="products" aria-live="polite"></div><a class="btn-outline" href="#/shop">Alle Produkte entdecken →</a></section>
+<section id="highlights" hidden><div class="eyebrow">AUS MEINEM SHOP</div><h2>Produkt-Highlights</h2><p class="subtitle">Meine aktuellen Empfehlungen für deine Sammlung.</p><div id="highlightProducts" class="products" aria-live="polite"></div><a class="btn-outline" href="#/shop">Alle Produkte entdecken →</a></section>
 <section id="bewertungen"><div class="review-list"><h2 style="font-size:20px;margin-top:10px">Meine Verkäuferprofile &amp; Bewertungen</h2>
 <div class="review-row"><span class="review-mark" aria-hidden="true">W</span><div class="review-body"><strong>Whatnot</strong><span class="gold">★★★★★ 5,0 / 5,0</span><div class="details">6.800 verkaufte Artikel · 1.118 Bewertungen<br>Mitglied seit 2025</div><a class="review-link" href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div>
 <div class="review-row"><span class="review-mark cm" aria-hidden="true">CM</span><div class="review-body"><strong>Cardmarket</strong><span class="gold">100 % positive Bewertungen</span><div class="details">146 Verkäufe · Herausragend<br>Mitglied seit 2025</div><a class="review-link" href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div><p class="review-note">Stand: Whatnot 17.12.2026 · Cardmarket 18.12.2026</p></div></section>
@@ -624,6 +624,7 @@ main{min-height:55vh}
 </dialog>
 <script>
 let products = [];
+let highlightSelection = [];
 let cart = {};
 let loadState = "loading";
 let shippingRequest = 0;
@@ -792,11 +793,26 @@ function productCard(p){return `
         </div>
       </article>
     `;}
+async function loadHighlights(){
+  try {
+    const response = await fetch('/api/highlights', {cache:'no-store'});
+    if (!response.ok) throw new Error('Highlights API');
+    const data = await response.json();
+    if (data.success !== true || !Array.isArray(data.highlights) || data.highlights.length > 3) throw new Error('Highlights format');
+    const rows = data.highlights;
+    if (!rows.every(h=>h && Number.isInteger(h.position) && h.position>=1 && h.position<=3 && Number.isSafeInteger(h.product_id) && h.product_id>0) || new Set(rows.map(h=>h.position)).size!==rows.length || new Set(rows.map(h=>h.product_id)).size!==rows.length) throw new Error('Highlights format');
+    highlightSelection = [...rows].sort((a,b)=>a.position-b.position);
+  } catch (error) {
+    highlightSelection = [];
+    console.warn('Highlights konnten nicht geladen werden.', error);
+  }
+  renderHighlights();
+}
 function renderHighlights(){
   const target=document.getElementById('highlightProducts');
-  if(loadState!=='ready'){target.textContent=loadState==='loading'?'Produkte werden geladen …':'Highlights konnten nicht geladen werden.';return;}
-  const selected=products.filter(p=>p.stock>0).slice(0,4);
-  target.innerHTML=selected.map(productCard).join('') || '<p>Neue Highlights folgen bald.</p>';
+  const selected=loadState==='ready' ? highlightSelection.map(h=>products.find(p=>p.id===h.product_id && p.stock>0 && p.active!==0 && p.active!==false)).filter(Boolean) : [];
+  target.innerHTML=selected.map(productCard).join('');
+  document.getElementById('highlights').hidden=currentPage!=='startseite' || selected.length===0;
 }
 function menuCategory(category){navigation.close();navigatePage(category==='Einzelkarten'?'einzelkarten':category==='Sealed'?'sealed':'shop');}
 const navigation=document.getElementById('navigation');
@@ -835,6 +851,7 @@ function showPage(){
     renderProducts();
   }
   currentPage=page;
+  renderHighlights();
   navigation.querySelectorAll('a[href^="#"]').forEach(a=>{if(a.getAttribute('href')==='#/'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   if(navigation.open)navigation.close();
   window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -1046,6 +1063,7 @@ checkoutForm.onsubmit=async e=>{
 showPage();
 renderHighlights();
 loadProducts();
+loadHighlights();
 loadShopSettings();
 </script>
 
