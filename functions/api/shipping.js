@@ -142,6 +142,29 @@ export async function onRequestPost({ request, env }) {
       }, 422);
     }
 
+    // Shop-Einstellungen aus der Datenbank laden
+    const settings = await env.DB.prepare(`
+      SELECT
+        free_shipping_active,
+        free_shipping_min_cents
+      FROM shop_settings
+      WHERE id = 1
+    `).first();
+
+    if (!settings ||
+        ![0, 1].includes(settings.free_shipping_active) ||
+        !Number.isSafeInteger(settings.free_shipping_min_cents) ||
+        settings.free_shipping_min_cents <= 0) {
+      return json({
+        error: "Versandeinstellungen nicht verfügbar."
+      }, 503);
+    }
+
+    // Kostenloser Versand anhand des echten Warenwerts
+    const freeShipping =
+      settings.free_shipping_active === 1 &&
+      subtotal >= settings.free_shipping_min_cents;
+
     // Vorläufige Verpackungswerte für Einzelkarten
     weight += cards * 4 + 30;
 
@@ -246,14 +269,38 @@ export async function onRequestPost({ request, env }) {
       subtotal_cents: subtotal,
       card_count: cards,
       sealed_count: sealed,
-      options: options.map(rate => ({
-        code: rate.code,
-        name: rate.name,
-        carrier: rate.carrier,
-        tracked: rate.tracked === 1,
-        price_cents: rate.price_cents,
-        total_cents: subtotal + rate.price_cents
-      }))
+
+      free_shipping: freeShipping,
+
+      free_shipping_active:
+        settings.free_shipping_active === 1,
+
+      free_shipping_min_cents:
+        settings.free_shipping_min_cents,
+
+      free_shipping_remaining_cents:
+        settings.free_shipping_active === 1
+          ? Math.max(
+              0,
+              settings.free_shipping_min_cents - subtotal
+            )
+          : null,
+
+      options: options.map(rate => {
+        const price = freeShipping
+          ? 0
+          : rate.price_cents;
+
+        return {
+          code: rate.code,
+          name: rate.name,
+          carrier: rate.carrier,
+          tracked: rate.tracked === 1,
+          original_price_cents: rate.price_cents,
+          price_cents: price,
+          total_cents: subtotal + price
+        };
+      })
     });
 
   } catch (error) {
