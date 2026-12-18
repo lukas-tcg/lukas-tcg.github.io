@@ -108,6 +108,7 @@ maxlength="1024" required>
 <h3>Shop-Verwaltung</h3>
 <button type="button" data-page="home">Dashboard</button>
 <button type="button" data-page="products">Produkte</button>
+<button type="button" data-page="categories">Kategorien</button>
 <button type="button" data-page="highlights">Highlights</button>
 <button type="button" data-page="orders">Bestellungen</button>
 <button type="button" data-page="shipping">Versandeinstellungen</button>
@@ -166,6 +167,9 @@ Lagerbestand (alle)
 </select>
 </label>
 
+<label>Unterkategorie
+<select name="subcategory_id"><option value="">Keine Unterkategorie</option></select>
+</label>
 <label>Set
 <input name="set_name">
 </label>
@@ -246,6 +250,11 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <div id="products"></div>
 </section>
 
+</section>
+<section data-view="categories" hidden>
+<h2>Kategorien</h2><p class="muted">Unterkategorien verwalten. Deaktivierte Kategorien bleiben bestehenden Produkten zugeordnet.</p>
+<div class="panel"><h3>Neue Unterkategorie</h3><form id="catNew"><div class="grid"><label>Hauptkategorie<select name="category"><option>Einzelkarten</option><option>Sealed</option></select></label><label>Name<input name="name" required maxlength="100"></label><label>Reihenfolge<input name="sort_order" type="number" min="0" max="9999" step="1" value="99" required></label></div><button type="submit">Unterkategorie erstellen</button></form></div>
+<div class="panel"><button type="button" id="catReload">Kategorien neu laden</button><p id="catStatus" role="status"></p><div id="catList"></div></div>
 </section>
 <section data-view="highlights" hidden>
 <h2>Highlights</h2><p class="muted">Wähle bis zu drei Produkte für dein Schaufenster. Die Position bestimmt die Reihenfolge.</p>
@@ -736,6 +745,7 @@ const info = document.createElement('p');
 
 info.textContent = [
 p.category,
+p.subcategory_name,
 p.set_name,
 p.card_number,
 money(p.price_cents),
@@ -851,7 +861,9 @@ $('loginButton').disabled = false;
 
 };
 
-function openEditor(p = null) {
+async function openEditor(p = null) {
+  try { await fetchCategories(); } catch(e) { if(e.status===401) showLogin(e.message); else report(e.message); return; }
+  if($('dashboard').hidden) return;
 
 editing = p;
 form.reset();
@@ -893,6 +905,7 @@ form.elements.namedItem('stock').value = '1';
 }
 
 syncSealedFields();
+syncSubcategories(p?.subcategory_id ?? null);
 $('editMessage').textContent = '';
 $('editor').hidden = false;
 
@@ -932,6 +945,7 @@ form.onsubmit = async e => {
 e.preventDefault();
 
 const p = Object.fromEntries(new FormData(form));
+p.subcategory_id = p.subcategory_id ? Number(p.subcategory_id) : null;
 if (p.category === 'Sealed') {
   for (const key of sealedFields) {
     p[key] = Number(p[key]);
@@ -1406,6 +1420,57 @@ $('hlForm').onsubmit=async e=>{
  catch(e){if(version!==hlVersion)return;if(e.status===401)showLogin(e.message);else hlMessage(e.message);}
  finally{$('hlSearch').disabled=false;if(version===hlVersion){hlBusy=false;$('hlReload').disabled=false;renderHighlights();}}
 };
+let categoryRows=[], categoryVersion=0, categoryBusy=false;
+async function fetchCategories(){
+ const d=await api('categories');
+ if(d.success!==true||!Array.isArray(d.categories))throw new Error('Ungültige Kategoriedaten.');
+ categoryRows=d.categories;
+}
+function syncSubcategories(selected=null){
+ const select=form.elements.namedItem('subcategory_id');
+ const category=form.elements.namedItem('category').value;
+ select.replaceChildren(new Option('Keine Unterkategorie',''));
+ for(const c of categoryRows){
+  if(c.category!==category||(!c.active&&c.id!==selected))continue;
+  select.add(new Option(c.name+(c.active?'':' (inaktiv)'),String(c.id)));
+ }
+ select.value=selected===null?'':String(selected);
+ if(select.selectedIndex<0)select.value='';
+}
+form.elements.namedItem('category').addEventListener('change',()=>syncSubcategories());
+function catMessage(msg,ok=false){$('catStatus').textContent=msg;$('catStatus').className=ok?'success':'error';}
+function catLock(busy){categoryBusy=busy;for(const el of document.querySelectorAll('[data-view="categories"] input,[data-view="categories"] select,[data-view="categories"] button'))el.disabled=busy;}
+function renderCategories(){
+ const root=$('catList');root.replaceChildren();
+ for(const group of ['Einzelkarten','Sealed']){
+  orderNode(root,'h3',group);
+  for(const c of categoryRows.filter(x=>x.category===group)){
+   const f=document.createElement('form');f.className='order-card';root.append(f);
+   orderNode(f,'p',c.product_count+' zugeordnete Produkte · '+(c.active?'Aktiv':'Inaktiv')).className='muted';
+   const grid=document.createElement('div');grid.className='grid';f.append(grid);
+   function field(label,type,value){const l=orderNode(grid,'label',label);const el=document.createElement('input');el.type=type;el.value=value;el.required=true;l.append(el);return el;}
+   const name=field('Name','text',c.name);name.maxLength=100;
+   const sort=field('Reihenfolge','number',c.sort_order);sort.min=0;sort.max=9999;sort.step=1;
+   const label=orderNode(grid,'label','Status');const active=document.createElement('select');label.append(active);active.add(new Option('Aktiv','1'));active.add(new Option('Inaktiv','0'));active.value=String(c.active);
+   const save=orderNode(f,'button','Speichern');save.type='submit';
+   f.onsubmit=e=>{e.preventDefault();saveCategory('PUT',{id:c.id,category:c.category,name:name.value.trim(),sort_order:Number(sort.value),active:Number(active.value)});};
+  }
+ }
+}
+async function loadCategories(prefix=''){
+ const version=++categoryVersion;catLock(true);catMessage('Kategorien werden geladen …');
+ try{await fetchCategories();if(version!==categoryVersion)return;renderCategories();catMessage(prefix+categoryRows.length+' Unterkategorien geladen.',true);}
+ catch(e){if(version!==categoryVersion)return;if(e.status===401)showLogin(e.message);else catMessage(e.message);}
+ finally{if(version===categoryVersion)catLock(false);}
+}
+async function saveCategory(method,payload){
+ if(categoryBusy)return;const version=categoryVersion;catLock(true);catMessage('Wird gespeichert …');
+ try{const d=await api('categories',method,payload);if(version!==categoryVersion)return;if(d.success!==true)throw new Error('Speichern fehlgeschlagen.');if(method==='POST')$('catNew').reset();await loadCategories('Gespeichert. ');}
+ catch(e){if(version!==categoryVersion)return;if(e.status===401)showLogin(e.message);else catMessage(e.message);}
+ finally{if(version===categoryVersion)catLock(false);}
+}
+$('catReload').onclick=()=>loadCategories();
+$('catNew').onsubmit=e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.target));saveCategory('POST',{category:p.category,name:p.name.trim(),sort_order:Number(p.sort_order),active:1});};
 function selectPage(page) {
   const views = document.querySelectorAll('[data-view]');
   if (!Array.from(views).some(v => v.dataset.view === page)) return;
@@ -1416,6 +1481,9 @@ function selectPage(page) {
   }
   if (page === 'home' && !$('dashboard').hidden) loadDashboard();
   else clearDashboard();
+  if (page === 'categories') { $('editor').hidden=true; loadCategories(); }
+  else { categoryVersion++; catLock(false); $('catList').replaceChildren(); }
+  if (page === 'products' && !$('dashboard').hidden) load().catch(e=>{if(e.status===401)showLogin(e.message);else report(e.message);});
   if (page === 'highlights') loadHighlights();
   else clearHighlights();
   if (page === 'settings') loadSettings();
