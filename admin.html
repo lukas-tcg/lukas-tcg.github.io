@@ -58,6 +58,15 @@ main{padding:0 12px}
 .quick-grid span{display:block;color:#bbb;font-weight:normal;line-height:1.5}
 button:focus-visible,a:focus-visible{outline:2px solid #f5d875;outline-offset:3px}
 @media(max-width:800px){.admin-layout{grid-template-columns:minmax(0,1fr);gap:20px}.admin-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-nav h3,.admin-nav a{grid-column:1/-1}.admin-nav button{padding:12px 8px;font-size:14px}.grid,.quick-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}}
+.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.quick-grid button{min-width:0;min-height:120px;overflow-wrap:anywhere}
+.quick-grid strong{font-size:clamp(16px,2vw,19px)}
+.order-card{border:1px solid #393023;border-radius:10px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.order-card summary{cursor:pointer;line-height:1.6;color:#d4af37;font-weight:bold}
+.order-card p{white-space:pre-wrap;line-height:1.5;margin:8px 0}
+.order-card h3{margin:18px 0 8px}
+.order-card ul{padding-left:22px;line-height:1.6}
+@media(max-width:500px){.quick-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 
@@ -244,7 +253,10 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 </section>
 <section data-view="orders" hidden>
 <h2>Bestellungen</h2>
-<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Dieser Bereich wird im nächsten Schritt mit der Bestelldatenbank verbunden. Gespeicherte Testbestellungen bleiben erhalten.</p></div>
+<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Neueste 100 Bestellungen. Testbestellungen sind ausdrücklich gekennzeichnet. Nur Ansicht, keine Zahlungs- oder Lageränderungen.</p>
+<button type="button" id="ordersLoad">Bestellungen aktualisieren</button>
+<label>Anzeige<select id="ordersFilter"><option value="all">Alle Bestellungen</option><option value="test">Testbestellungen</option><option value="real">Echte Bestellungen</option></select></label>
+<p id="ordersStatus" role="status"></p><div id="ordersList"></div></div>
 </section>
 <section data-view="shipping" hidden>
 <section class="panel" id="shippingPanel">
@@ -329,6 +341,7 @@ return d;
 function showLogin(msg = '') {
  selectPage('home');
 clearShipping();
+clearOrders();
 
 $('dashboard').hidden = true;
 $('loginPanel').hidden = false;
@@ -1067,6 +1080,63 @@ $('shippingForm').onsubmit=async e=>{
 };
 
 
+
+let orderRows = [];
+let orderVersion = 0;
+function clearOrders(){
+  orderVersion++;
+  orderRows=[];
+  $('ordersList').replaceChildren();
+  $('ordersStatus').textContent='';
+  $('ordersLoad').disabled=false;
+}
+function orderNode(parent,tag,text){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  parent.append(node);
+  return node;
+}
+const orderStates={pending:'Offen',confirmed:'Bestätigt',packing:'Wird verpackt',shipped:'Versendet',completed:'Abgeschlossen',cancelled:'Storniert'};
+const payStates={pending:'Zahlung ausstehend',paid:'Bezahlt',refunded:'Erstattet'};
+function renderOrders(){
+  const list=$('ordersList');list.replaceChildren();
+  const filter=$('ordersFilter').value;
+  const rows=orderRows.filter(o=>filter==='all'||(filter==='test'?o.is_test===1:o.is_test===0));
+  if(!rows.length){orderNode(list,'p','Keine Bestellungen in dieser Ansicht.');return;}
+  for(const o of rows){
+    const card=document.createElement('details');card.className='order-card';list.append(card);
+    orderNode(card,'summary',`${o.is_test===1?'TESTBESTELLUNG · ':''}#${o.id} · ${money(o.total_cents)} · ${orderStates[o.order_status]||o.order_status} · ${o.first_name} ${o.last_name}`);
+    orderNode(card,'p',`Bestellnummer: ${o.order_number}\nErstellt (UTC): ${o.created_at}`);
+    orderNode(card,'h3','Kontaktdaten & Lieferanschrift');
+    orderNode(card,'p',[o.first_name+' '+o.last_name,o.email,o.street+' '+o.house_number,o.address_extra,o.postal_code+' '+o.city,'Deutschland'].filter(Boolean).join('\n'));
+    orderNode(card,'h3','Artikel');
+    const ul=document.createElement('ul');card.append(ul);
+    for(const i of o.items||[])orderNode(ul,'li',`${i.quantity} × ${i.product_name} · ${[i.set_name,i.card_number,i.language,i.condition].filter(Boolean).join(' · ')} · ${money(i.total_cents)}`);
+    orderNode(card,'p',`Warenwert: ${money(o.subtotal_cents)}\nVersand: ${money(o.shipping_cents)}\nGesamt: ${money(o.total_cents)}`);
+    orderNode(card,'h3','Zahlung & Versand');
+    orderNode(card,'p',`Zahlungsart: ${o.payment_method==='paypal'?'PayPal':o.payment_method==='bank_transfer'?'Banküberweisung':o.payment_method}\n${payStates[o.payment_status]||o.payment_status}\nBestellstatus: ${orderStates[o.order_status]||o.order_status}\nVersand: ${o.shipping_carrier} · ${o.shipping_name}\nSendungsnummer: ${o.tracking_number||'Noch keine'}`);
+    orderNode(card,'h3','Notizen');
+    orderNode(card,'p',`Kundenhinweis: ${o.customer_note||'–'}\nInterne Notiz: ${o.admin_note||'–'}`);
+  }
+}
+async function loadOrders(){
+  const version=++orderVersion;
+  $('ordersLoad').disabled=true;
+  $('ordersList').replaceChildren();orderRows=[];
+  $('ordersStatus').textContent='Bestellungen werden geladen …';
+  try{
+    const data=await api('orders');
+    if(version!==orderVersion)return;
+    if(data.success!==true||!Array.isArray(data.orders))throw new Error('Ungültige Bestelldaten.');
+    orderRows=data.orders;
+    $('ordersStatus').textContent=`${orderRows.length} Bestellungen geladen.`;
+    renderOrders();
+  }catch(e){if(version!==orderVersion)return;if(e.status===401){showLogin(e.message);return;}$('ordersStatus').textContent=e.message;}
+  finally{if(version===orderVersion)$('ordersLoad').disabled=false;}
+}
+$('ordersLoad').onclick=loadOrders;
+$('ordersFilter').onchange=renderOrders;
+
 function selectPage(page) {
   const views = document.querySelectorAll('[data-view]');
   if (!Array.from(views).some(v => v.dataset.view === page)) return;
@@ -1075,6 +1145,8 @@ function selectPage(page) {
     if (button.dataset.page === page) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   }
+  if (page !== 'orders') clearOrders();
+  else loadOrders();
   if (page === 'shipping' && $('shippingForm').hidden && !$('shippingLoad').disabled) loadShipping();
 }
 for (const button of document.querySelectorAll('[data-page]')) {
