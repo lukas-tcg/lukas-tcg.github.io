@@ -69,6 +69,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #f5d875;outline-offset:3p
 @media(max-width:500px){.quick-grid{grid-template-columns:minmax(0,1fr)}}
 .dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}.dash-grid .panel{margin:0;min-width:0;padding:18px;overflow-wrap:anywhere}.dash-grid{margin-bottom:20px}#dashChart svg{display:block;width:100%;height:auto}#dashLow p{overflow-wrap:anywhere}
 .settings-toggle{display:flex;align-items:center;gap:12px;margin:12px 0 20px}.settings-toggle input{width:20px;height:20px;margin:0;accent-color:#d4af37}#settingsForm h3{margin-top:0}
+ .hl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.hl-slot{border:1px solid #69552b;border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}.hl-slot img{width:100%;height:160px;object-fit:contain;background:#202020;border-radius:8px}.hl-slot button{font-size:13px;padding:8px}.hl-slot select{font-size:14px}.hl-preview{min-height:80px}.hl-slot h3{margin-top:0}@media(max-width:850px){.hl-grid{grid-template-columns:1fr}}
 </style>
 </head>
 
@@ -107,6 +108,7 @@ maxlength="1024" required>
 <h3>Shop-Verwaltung</h3>
 <button type="button" data-page="home">Dashboard</button>
 <button type="button" data-page="products">Produkte</button>
+<button type="button" data-page="highlights">Highlights</button>
 <button type="button" data-page="orders">Bestellungen</button>
 <button type="button" data-page="shipping">Versandeinstellungen</button>
 <button type="button" data-page="settings">Einstellungen</button>
@@ -244,6 +246,11 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 <div id="products"></div>
 </section>
 
+</section>
+<section data-view="highlights" hidden>
+<h2>Highlights</h2><p class="muted">Wähle bis zu drei Produkte für dein Schaufenster. Die Position bestimmt die Reihenfolge.</p>
+<div class="panel"><button type="button" id="hlReload">Auswahl neu laden</button><p id="hlStatus" role="status"></p>
+<form id="hlForm" hidden><label>Produkte suchen<input id="hlSearch" type="search" placeholder="Name, Set, Kartennummer …"></label><p id="hlCount" class="muted"></p><div id="hlSlots" class="hl-grid"></div><button id="hlSave" type="submit">Highlights speichern</button><p class="muted">Nicht verfügbare Produkte werden im Shop ausgeblendet. Leere Plätze sind erlaubt.</p></form></div>
 </section>
 <section data-view="orders" hidden>
 <h2>Bestellungen</h2>
@@ -1347,6 +1354,58 @@ $('emailTest').addEventListener('click', async () => {
   }
 });
 
+let hlVersion=0, hlProducts=[], hlSlots=[null,null,null], hlBusy=false;
+function hlMessage(msg,ok=false){$('hlStatus').textContent=msg;$('hlStatus').className=ok?'success':'error';}
+function clearHighlights(){hlVersion++;hlProducts=[];hlSlots=[null,null,null];hlBusy=false;$('hlForm').hidden=true;$('hlSlots').replaceChildren();$('hlSearch').value='';$('hlStatus').textContent='';$('hlReload').disabled=false;$('hlSave').disabled=false;}
+function hlAvailable(p){return p&&Number(p.active)===1&&Number(p.stock)>0;}
+function renderHighlights(){
+ const root=$('hlSlots');root.replaceChildren();
+ const query=$('hlSearch').value.trim().toLowerCase();
+ $('hlCount').textContent=hlSlots.filter(x=>x!==null).length+' von 3 Plätzen belegt';
+ for(let i=0;i<3;i++){
+  const card=document.createElement('div');card.className='hl-slot';root.append(card);
+  orderNode(card,'h3','Position '+(i+1));
+  const selected=hlProducts.find(p=>p.id===hlSlots[i]);
+  const preview=document.createElement('div');preview.className='hl-preview';card.append(preview);
+  if(selected){
+   if(selected.image_url&&Number(selected.active)===1){const img=document.createElement('img');img.alt=selected.name;img.src='/api/image?id='+encodeURIComponent(selected.id);img.onerror=()=>img.remove();preview.append(img);}
+   orderNode(preview,'strong',selected.name);
+   orderNode(preview,'p',money(selected.price_cents)+' · Bestand: '+selected.stock);
+   if(!hlAvailable(selected))orderNode(preview,'p','Nicht verfügbar – bitte entfernen oder ersetzen.').className='error';
+  }else orderNode(preview,'p',hlSlots[i]===null?'Platz frei':'Produkt nicht gefunden').className='muted';
+  const label=orderNode(card,'label','Produkt auswählen');const select=document.createElement('select');label.append(select);
+  select.add(new Option('Kein Highlight',''));
+  for(const p of hlProducts){
+   const current=p.id===hlSlots[i];
+   if(!current&&(!hlAvailable(p)||hlSlots.includes(p.id)||![p.name,p.set_name,p.card_number,p.category,p.language].join(' ').toLowerCase().includes(query)))continue;
+   select.add(new Option(p.name+' · '+money(p.price_cents)+(hlAvailable(p)?'':' · Nicht verfügbar'),String(p.id)));
+  }
+  if(hlSlots[i]!==null&&!selected)select.add(new Option('Produkt nicht gefunden',String(hlSlots[i])));
+  select.value=hlSlots[i]===null?'':String(hlSlots[i]);select.disabled=hlBusy;
+  select.onchange=()=>{hlSlots[i]=select.value?Number(select.value):null;renderHighlights();hlMessage('Änderungen noch nicht gespeichert.');};
+  const remove=orderNode(card,'button','Entfernen');remove.type='button';remove.disabled=hlBusy||hlSlots[i]===null;remove.onclick=()=>{hlSlots[i]=null;renderHighlights();hlMessage('Änderungen noch nicht gespeichert.');};
+ }
+ $('hlSave').disabled=hlBusy||hlSlots.some(id=>id!==null&&!hlAvailable(hlProducts.find(p=>p.id===id)));
+}
+async function loadHighlights(){
+ clearHighlights();const version=hlVersion;$('hlReload').disabled=true;hlMessage('Highlights werden geladen …');
+ try{const d=await api('highlights');if(version!==hlVersion)return;
+ if(d.success!==true||!Array.isArray(d.products)||!Array.isArray(d.highlights))throw new Error('Ungültige Highlight-Daten.');
+ hlProducts=d.products;for(const h of d.highlights){if(!Number.isInteger(h.position)||h.position<1||h.position>3||!Number.isSafeInteger(h.product_id))throw new Error('Ungültige Highlight-Position.');hlSlots[h.position-1]=h.product_id;}
+ renderHighlights();$('hlForm').hidden=false;hlMessage('Highlights geladen.',true);
+ }catch(e){if(version!==hlVersion)return;if(e.status===401)showLogin(e.message);else hlMessage(e.message);}
+ finally{if(version===hlVersion)$('hlReload').disabled=false;}
+}
+$('hlReload').onclick=loadHighlights;
+$('hlSearch').oninput=renderHighlights;
+$('hlForm').onsubmit=async e=>{
+ e.preventDefault();if(hlBusy||$('hlSave').disabled)return;const version=hlVersion;
+ const highlights=hlSlots.flatMap((id,i)=>id===null?[]:[{position:i+1,product_id:id}]);
+ hlBusy=true;$('hlReload').disabled=true;$('hlSearch').disabled=true;renderHighlights();hlMessage('Wird gespeichert …');
+ try{const d=await api('highlights','PUT',{highlights});if(version!==hlVersion)return;if(d.success!==true)throw new Error('Speichern fehlgeschlagen.');hlMessage('Highlights erfolgreich gespeichert!',true);}
+ catch(e){if(version!==hlVersion)return;if(e.status===401)showLogin(e.message);else hlMessage(e.message);}
+ finally{$('hlSearch').disabled=false;if(version===hlVersion){hlBusy=false;$('hlReload').disabled=false;renderHighlights();}}
+};
 function selectPage(page) {
   const views = document.querySelectorAll('[data-view]');
   if (!Array.from(views).some(v => v.dataset.view === page)) return;
@@ -1357,6 +1416,8 @@ function selectPage(page) {
   }
   if (page === 'home' && !$('dashboard').hidden) loadDashboard();
   else clearDashboard();
+  if (page === 'highlights') loadHighlights();
+  else clearHighlights();
   if (page === 'settings') loadSettings();
   else clearSettings();
   if (page !== 'orders') clearOrders();
