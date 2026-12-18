@@ -420,6 +420,19 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 #freeShippingProgress{border:1px solid var(--border);border-radius:8px;padding:12px;margin:12px 0;color:var(--gold);font-size:14px}
 #freeShippingProgress progress{display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--gold)}
 #freeShippingProgress.achieved{color:#8bd49b}#freeShippingProgress.achieved progress{accent-color:#8bd49b}
+
+/* Kompakte Startseite */
+.header-inner{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:12px;padding:8px 5%}
+.menu-trigger{background:transparent;color:var(--gold);border:1px solid var(--border);border-radius:8px;padding:8px 13px;font-size:23px;line-height:1.2}
+.header-inner .brand{margin-right:auto}.brand img{width:48px;height:48px}
+#navigation{position:fixed;inset:0 auto 0 0;margin:0;height:100dvh;max-height:100dvh;width:min(340px,90vw);max-width:90vw;border-radius:0 14px 14px 0;overflow:auto;padding:22px;scrollbar-color:#77622b #151515}
+#navigation nav{display:grid;gap:4px;margin-top:18px}#navigation nav a,#navigation nav button,#navigation summary{display:block;width:100%;text-align:left;background:transparent;color:white;border:0;padding:12px 8px;cursor:pointer;font:inherit;border-radius:6px}#navigation nav a:hover,#navigation nav button:hover,#navigation summary:hover{background:#292217;color:var(--gold)}#navigation details button{padding-left:25px}#navigation hr{border:0;border-top:1px solid var(--border);width:100%}
+.hero-inner{padding:24px 6%;gap:24px;grid-template-columns:1.5fr 1fr}.hero img{max-width:240px}.hero h1{font-size:clamp(28px,4vw,48px);margin:10px 0}.hero p{font-size:15px;margin:8px 0}.hero .actions{margin-top:14px}
+section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}.product-image{height:190px}.product-info{padding:14px}.product-info .price{margin-bottom:10px}.product-info .btn{padding:10px 6px;font-size:13px}
+#highlightProducts{grid-template-columns:repeat(4,minmax(0,1fr))}.review-list{max-width:760px;margin:0 auto;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:4px 18px}.review-row{display:flex;align-items:center;gap:14px;padding:12px 0}.review-row+.review-row{border-top:1px solid var(--border)}.review-mark{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:8px;font-weight:bold;background:#eacb37;color:#111}.review-mark.cm{background:#145b93;color:white}.review-body{flex:1;min-width:0}.review-body strong{display:block}.review-link{color:var(--gold);font-size:13px;text-decoration:underline}.review-note{font-size:11px;color:var(--muted);text-align:center;margin:8px 0}
+.shop-tools{display:flex;gap:10px;align-items:center;margin:16px 0 8px}.shop-tools input{width:100%;min-width:0}.shop-tools select{max-width:190px}.filter-panel{border:1px solid var(--border);border-radius:8px;padding:12px;margin:8px 0}.filter-panel .filters{margin:0 0 10px;grid-template-columns:repeat(3,minmax(0,1fr))}.filter-panel label{font-size:12px;color:var(--muted)}.filter-panel select{display:block;margin-top:4px}.shop-tools .btn-outline{padding:10px 14px;white-space:nowrap}.demo{font-size:12px;padding:8px 12px}
+@media(max-width:750px){.header-inner{display:flex;padding:8px 3%;gap:8px}.brand img{width:36px;height:36px}.brand strong{font-size:15px}.brand small{font-size:8px}.menu-trigger{padding:7px 9px;font-size:20px}.hero-inner{grid-template-columns:1fr 100px;text-align:left;padding:20px 4%;gap:10px}.hero img{max-width:100px;border-radius:10px}.hero h1{font-size:27px}.hero p{font-size:13px}.hero .eyebrow{font-size:9px;letter-spacing:1px}.hero .actions{justify-content:flex-start}.hero .btn{padding:8px 12px;font-size:13px}section{padding:22px 4%}.products,#highlightProducts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-image{height:clamp(120px,40vw,190px)}.product-info{padding:10px}.shop-tools{flex-wrap:wrap}.shop-tools input{flex:1 0 100%}.shop-tools select{flex:1;max-width:none;min-width:0}.filter-panel .filters{grid-template-columns:1fr}.review-row{gap:9px}.review-mark{width:36px;height:36px}.review-body{font-size:13px}.review-link{font-size:12px}}
+@media(max-width:340px){.brand small{display:none}.brand img{display:none}.hero-inner{grid-template-columns:1fr}.hero img{display:none}.products,#highlightProducts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -433,6 +446,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 <div id="vacationNotice" class="shop-message" role="status" hidden></div>
 <header>
 <div class="header-inner">
+  <button type="button" class="menu-trigger" id="menuButton" aria-label="Menü öffnen" aria-haspopup="dialog" aria-controls="navigation">☰</button>
   <a class="brand" href="#start">
     <img src="logo.png" alt="Lukas TCG Logo">
     <div>
@@ -440,18 +454,14 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
       <small>SAMMELKARTEN SHOP</small>
     </div>
   </a>
-  <nav>
-    <a href="#start">Startseite</a>
-    <a href="#shop">Shop</a>
-    <a href="#kategorien">Kategorien</a>
-    <a href="#ankauf">Ankauf</a>
-    <a href="#community">Über mich</a>
-  </nav>
+
   <button id="cartButton" class="btn" onclick="openCart()">
     🛒 Warenkorb (<span id="count">0</span>)
   </button>
 </div>
 </header>
+<dialog id="navigation" aria-labelledby="navigationTitle"><div class="cart-head"><strong id="navigationTitle" class="gold">LUKAS_TCG · Menü</strong><button type="button" class="close" aria-label="Menü schließen" onclick="document.getElementById('navigation').close()">×</button></div><nav>
+<a href="#start">Startseite</a><button type="button" onclick="menuCategory('Alle')">Alle Produkte</button><details><summary>Kategorien ▾</summary><button type="button" onclick="menuCategory('Einzelkarten')">Einzelkarten</button><button type="button" onclick="menuCategory('Sealed')">Sealed-Produkte</button></details><hr><a href="#ankauf">Ankauf</a><a href="#bewertungen">Bewertungen</a><a href="#community">Über mich</a><a href="#kontakt">Kontakt</a><hr><a href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Whatnot ↗</a><a href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Cardmarket ↗</a></nav></dialog>
 
 <main>
 <div class="hero" id="start">
@@ -465,48 +475,17 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
     besondere Einzelkarten und Sealed-Produkte.</p>
     <div class="actions">
       <a href="#shop" class="btn">Shop entdecken</a>
-      <a href="https://www.whatnot.com/de-DE/user/lukas_tcg"
-      target="_blank" rel="noopener noreferrer"
-      class="btn-outline">Whatnot besuchen</a>
+
     </div>
   </div>
   <img src="logo.png" alt="LUKAS_TCG Sammelkarten Shop">
 </div>
 </div>
 
-<div class="stats">
-  <div><strong>6.800</strong><span>Verkaufte Artikel</span></div>
-  <div><strong>5,0 ★</strong><span>Bewertung</span></div>
-  <div><strong>1.118</strong><span>Rezensionen</span></div>
-  <div class="stats-note">
-    Whatnot-Profilstatistiken – Stand 17.12.2026
-  </div>
-</div>
-
-<section id="kategorien">
-  <div class="eyebrow">ENTDECKE UNSERE WELT</div>
-  <h2>Shop-Kategorien</h2>
-  <p class="subtitle">Finde das Passende für deine Sammlung.</p>
-  <div class="categories">
-    <button class="category" onclick="setCategory('Einzelkarten')">
-      <span>🃏</span>
-      <strong>Einzelkarten</strong>
-      Pokémon Singles entdecken
-    </button>
-    <button class="category" onclick="setCategory('Sealed')">
-      <span>📦</span>
-      <strong>Sealed-Produkte</strong>
-      Booster und Displays
-    </button>
-    <button class="category" onclick="setCategory('Alle')">
-      <span>⭐</span>
-      <strong>Alle Produkte</strong>
-      Unsere gesamte Auswahl
-    </button>
-  </div>
-  <h3>Nach Sprache entdecken</h3>
-  <div class="languages"><button class="category language-card" data-lang="DE" onclick="setLanguage('DE')"><strong>DE</strong>Deutsch</button><button class="category language-card" data-lang="EN" onclick="setLanguage('EN')"><strong>EN</strong>Englisch</button><button class="category language-card" data-lang="KOR" onclick="setLanguage('KOR')"><strong>KOR</strong>Koreanisch</button><button class="category language-card" data-lang="JP" onclick="setLanguage('JP')"><strong>JP</strong>Japanisch</button><button class="category language-card" data-lang="CHI" onclick="setLanguage('CHI')"><strong>CHI</strong>Chinesisch</button></div>
-</section>
+<section id="highlights"><div class="eyebrow">AUS MEINEM SHOP</div><h2>Produkt-Highlights</h2><div id="highlightProducts" class="products" aria-live="polite"></div></section>
+<section id="bewertungen"><div class="review-list"><h2 style="font-size:20px;margin-top:10px">Meine Verkäuferprofile &amp; Bewertungen</h2>
+<div class="review-row"><span class="review-mark" aria-hidden="true">W</span><div class="review-body"><strong>Whatnot</strong><span class="gold">★★★★★ 5,0 / 5,0</span><div class="details">6.800 verkaufte Artikel · 1.118 Bewertungen<br>Mitglied seit 2025</div><a class="review-link" href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div>
+<div class="review-row"><span class="review-mark cm" aria-hidden="true">CM</span><div class="review-body"><strong>Cardmarket</strong><span class="gold">100 % positive Bewertungen</span><div class="details">146 Verkäufe · Herausragend<br>Mitglied seit 2025</div><a class="review-link" href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div><p class="review-note">Stand: Whatnot 17.12.2026 · Cardmarket 18.12.2026</p></div></section>
 
 <section id="shop">
   <div class="eyebrow">LUKAS_TCG SHOP</div>
@@ -516,25 +495,8 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
     Shop im Aufbau: Produkte und Preise werden aus der Datenbank geladen.
     Die Kasse befindet sich im Testbetrieb. Echte Bestellungen und Zahlungen sind noch nicht möglich.
   </div>
-  <div class="filters">
-    <input id="search" placeholder="🔍 Karte oder Produkt suchen..."
-    aria-label="Produktsuche" oninput="renderProducts()">
-    <select id="category" aria-label="Kategorie"
-    onchange="renderProducts()">
-      <option>Alle</option>
-      <option>Einzelkarten</option>
-      <option>Sealed</option>
-    </select>
-    <select id="language" aria-label="Sprache" onchange="renderProducts()"><option value="Alle">Alle Sprachen</option><option value="DE">DE – Deutsch</option><option value="EN">EN – Englisch</option><option value="KOR">KOR – Koreanisch</option><option value="JP">JP – Japanisch</option><option value="CHI">CHI – Chinesisch</option></select>
-    <select id="setFilter" aria-label="Set" onchange="renderProducts()"><option value="">Alle Sets</option></select>
-    <select id="sort" aria-label="Sortierung"
-    onchange="renderProducts()">
-      <option value="default">Standard</option>
-      <option value="asc">Preis aufsteigend</option>
-      <option value="desc">Preis absteigend</option>
-    </select>
-  </div>
-  <button class="btn-outline reset" onclick="resetFilters()">Filter zurücksetzen</button>
+  <div class="shop-tools"><input id="search" placeholder="Karte, Set oder Produkt suchen …" aria-label="Produktsuche" oninput="renderProducts()"><button type="button" class="btn-outline" id="filterToggle" aria-expanded="false" aria-controls="filterPanel">☷ Filter</button><select id="sort" aria-label="Sortierung" onchange="renderProducts()"><option value="default">Sortieren</option><option value="asc">Preis aufsteigend</option><option value="desc">Preis absteigend</option></select></div>
+  <div id="filterPanel" class="filter-panel" hidden><div class="filters"><label>Kategorie<select id="category" onchange="renderProducts()"><option>Alle</option><option>Einzelkarten</option><option>Sealed</option></select></label><label>Sprache<select id="language" onchange="renderProducts()"><option value="Alle">Alle Sprachen</option><option value="DE">Deutsch</option><option value="EN">Englisch</option><option value="KOR">Koreanisch</option><option value="JP">Japanisch</option><option value="CHI">Chinesisch</option></select></label><label>Set<select id="setFilter" onchange="renderProducts()"><option value="">Alle Sets</option></select></label></div><button type="button" class="btn-outline reset" onclick="resetFilters()">Filter zurücksetzen</button></div>
   <p id="resultCount" class="details" aria-live="polite"></p>
   <div id="products" class="products"></div>
 </section>
@@ -570,7 +532,7 @@ section{padding:32px 4%}.hero-inner{padding:32px 4%;gap:18px}.hero img{max-width
 </div>
 </main>
 
-<footer>
+<footer id="kontakt">
   <strong class="gold">LUKAS_TCG</strong>
   <p>Unabhängiger Sammelkarten-Shop im Aufbau.</p>
   <p>Impressum und Datenschutz werden vor
@@ -729,7 +691,7 @@ async function loadProducts(){
     loadState = 'ready';
     populateSets();
   } catch { loadState = 'error'; }
-  renderProducts(); if(loadState === "ready") updateCart();
+  renderProducts(); renderHighlights(); if(loadState === "ready") updateCart();
 }
 
 function money(cents){
@@ -778,8 +740,11 @@ function renderProducts(){
   document.getElementById("resultCount").textContent=filtered.length+" Produkte gefunden";
   if(sort === "asc") filtered.sort((a,b)=>a.price-b.price);
   if(sort === "desc") filtered.sort((a,b)=>b.price-a.price);
-  document.getElementById("products").innerHTML =
-    filtered.map(p=>`
+  document.getElementById("products").innerHTML = filtered.map(productCard).join("") || "<p>Keine Produkte gefunden.</p>";
+  const active = category !== 'Alle' || language !== 'Alle' || !!set;
+  document.getElementById('filterToggle').textContent = active ? '☷ Filter aktiv' : '☷ Filter';
+}
+function productCard(p){return `
       <article class="product">
         <div class="product-image">
           ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : `${p.icon}<small>Produktbild folgt</small>`}
@@ -796,8 +761,20 @@ function renderProducts(){
           </button>
         </div>
       </article>
-    `).join("") || "<p>Keine Produkte gefunden.</p>";
+    `;}
+function renderHighlights(){
+  const target=document.getElementById('highlightProducts');
+  if(loadState!=='ready'){target.textContent=loadState==='loading'?'Produkte werden geladen …':'Highlights konnten nicht geladen werden.';return;}
+  const selected=products.filter(p=>p.stock>0).slice(0,4);
+  target.innerHTML=selected.map(productCard).join('') || '<p>Neue Highlights folgen bald.</p>';
 }
+function menuCategory(category){document.getElementById('navigation').close();resetFilters();setCategory(category);}
+const navigation=document.getElementById('navigation');
+document.getElementById('menuButton').onclick=()=>navigation.showModal();
+navigation.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>navigation.close()));
+navigation.addEventListener('click',e=>{if(e.target===navigation){const r=navigation.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)navigation.close();}});
+const filterToggle=document.getElementById('filterToggle');
+filterToggle.onclick=()=>{const panel=document.getElementById('filterPanel');panel.hidden=!panel.hidden;filterToggle.setAttribute('aria-expanded',String(!panel.hidden));};
 
 function setCategory(category){
   document.getElementById("category").value = category;
@@ -1006,6 +983,7 @@ checkoutForm.onsubmit=async e=>{
   finally{checkoutBusy=false;controls.forEach(c=>c.disabled=false);document.getElementById('checkoutClose').disabled=false;}
 };
 renderProducts();
+renderHighlights();
 loadProducts();
 loadShopSettings();
 </script>
