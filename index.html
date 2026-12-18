@@ -433,6 +433,21 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
 .shop-tools{display:flex;gap:10px;align-items:center;margin:16px 0 8px}.shop-tools input{width:100%;min-width:0}.shop-tools select{max-width:190px}.filter-panel{border:1px solid var(--border);border-radius:8px;padding:12px;margin:8px 0}.filter-panel .filters{margin:0 0 10px;grid-template-columns:repeat(3,minmax(0,1fr))}.filter-panel label{font-size:12px;color:var(--muted)}.filter-panel select{display:block;margin-top:4px}.shop-tools .btn-outline{padding:10px 14px;white-space:nowrap}.demo{font-size:12px;padding:8px 12px}
 @media(max-width:750px){.header-inner{display:flex;padding:8px 3%;gap:8px}.brand img{width:36px;height:36px}.brand strong{font-size:15px}.brand small{font-size:8px}.menu-trigger{padding:7px 9px;font-size:20px}.hero-inner{grid-template-columns:1fr 100px;text-align:left;padding:20px 4%;gap:10px}.hero img{max-width:100px;border-radius:10px}.hero h1{font-size:27px}.hero p{font-size:13px}.hero .eyebrow{font-size:9px;letter-spacing:1px}.hero .actions{justify-content:flex-start}.hero .btn{padding:8px 12px;font-size:13px}section{padding:22px 4%}.products,#highlightProducts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-image{height:clamp(120px,40vw,190px)}.product-info{padding:10px}.shop-tools{flex-wrap:wrap}.shop-tools input{flex:1 0 100%}.shop-tools select{flex:1;max-width:none;min-width:0}.filter-panel .filters{grid-template-columns:1fr}.review-row{gap:9px}.review-mark{width:36px;height:36px}.review-body{font-size:13px}.review-link{font-size:12px}}
 @media(max-width:340px){.brand small{display:none}.brand img{display:none}.hero-inner{grid-template-columns:1fr}.hero img{display:none}.products,#highlightProducts{grid-template-columns:1fr}}
+
+/* Schaufenster und eigenständige Seitenansichten */
+#highlights{text-align:center;background:radial-gradient(ellipse at center,#241c0e 0%,transparent 72%)}
+#highlights h2{color:var(--gold);margin-bottom:6px}
+#highlightProducts{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin:24px auto;max-width:1180px}
+#highlightProducts .product{flex:0 1 255px;width:255px;border-color:#967a32;box-shadow:0 0 18px #d4af3718;background:linear-gradient(160deg,#211b10,#151515);transition:transform .2s,box-shadow .2s}
+#highlightProducts .product:hover{transform:translateY(-4px);box-shadow:0 0 24px #d4af3740}
+#highlightProducts .product-info{text-align:center}
+#highlights .subtitle{margin:0}
+#contactPage{text-align:center;min-height:45vh}
+main{min-height:55vh}
+#navigation [aria-current="page"]{color:var(--gold);background:#302719}
+@media(max-width:750px){#highlightProducts{gap:10px}#highlightProducts .product{flex:0 1 calc(50% - 5px);width:calc(50% - 5px);max-width:255px}}
+@media(max-width:340px){#highlightProducts .product{flex-basis:100%;width:100%}}
+@media(prefers-reduced-motion:reduce){#highlightProducts .product{transition:none}#highlightProducts .product:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -447,7 +462,7 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
 <header>
 <div class="header-inner">
   <button type="button" class="menu-trigger" id="menuButton" aria-label="Menü öffnen" aria-haspopup="dialog" aria-controls="navigation">☰</button>
-  <a class="brand" href="#start">
+  <a class="brand" href="#/startseite">
     <img src="logo.png" alt="Lukas TCG Logo">
     <div>
       <strong>LUKAS_TCG</strong>
@@ -461,7 +476,7 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
 </div>
 </header>
 <dialog id="navigation" aria-labelledby="navigationTitle"><div class="cart-head"><strong id="navigationTitle" class="gold">LUKAS_TCG · Menü</strong><button type="button" class="close" aria-label="Menü schließen" onclick="document.getElementById('navigation').close()">×</button></div><nav>
-<a href="#start">Startseite</a><button type="button" onclick="menuCategory('Alle')">Alle Produkte</button><details><summary>Kategorien ▾</summary><button type="button" onclick="menuCategory('Einzelkarten')">Einzelkarten</button><button type="button" onclick="menuCategory('Sealed')">Sealed-Produkte</button></details><hr><a href="#ankauf">Ankauf</a><a href="#bewertungen">Bewertungen</a><a href="#community">Über mich</a><a href="#kontakt">Kontakt</a><hr><a href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Whatnot ↗</a><a href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Cardmarket ↗</a></nav></dialog>
+<a href="#/startseite">Startseite</a><button type="button" onclick="menuCategory('Alle')">Alle Produkte</button><details><summary>Kategorien ▾</summary><button type="button" onclick="menuCategory('Einzelkarten')">Einzelkarten</button><button type="button" onclick="menuCategory('Sealed')">Sealed-Produkte</button></details><hr><a href="#/ankauf">Ankauf</a><a href="#/bewertungen">Bewertungen</a><a href="#/ueber-mich">Über mich</a><a href="#/kontakt">Kontakt</a><hr><a href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Whatnot ↗</a><a href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Cardmarket ↗</a></nav></dialog>
 
 <main>
 <div class="hero" id="start">
@@ -474,7 +489,7 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
     Entdecke die Welt der Pokémon-Sammelkarten,
     besondere Einzelkarten und Sealed-Produkte.</p>
     <div class="actions">
-      <a href="#shop" class="btn">Shop entdecken</a>
+      <a href="#/shop" class="btn">Shop entdecken</a>
 
     </div>
   </div>
@@ -482,7 +497,7 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
 </div>
 </div>
 
-<section id="highlights"><div class="eyebrow">AUS MEINEM SHOP</div><h2>Produkt-Highlights</h2><div id="highlightProducts" class="products" aria-live="polite"></div></section>
+<section id="highlights"><div class="eyebrow">AUS MEINEM SHOP</div><h2>Produkt-Highlights</h2><p class="subtitle">Meine aktuellen Empfehlungen für deine Sammlung.</p><div id="highlightProducts" class="products" aria-live="polite"></div><a class="btn-outline" href="#/shop">Alle Produkte entdecken →</a></section>
 <section id="bewertungen"><div class="review-list"><h2 style="font-size:20px;margin-top:10px">Meine Verkäuferprofile &amp; Bewertungen</h2>
 <div class="review-row"><span class="review-mark" aria-hidden="true">W</span><div class="review-body"><strong>Whatnot</strong><span class="gold">★★★★★ 5,0 / 5,0</span><div class="details">6.800 verkaufte Artikel · 1.118 Bewertungen<br>Mitglied seit 2025</div><a class="review-link" href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div>
 <div class="review-row"><span class="review-mark cm" aria-hidden="true">CM</span><div class="review-body"><strong>Cardmarket</strong><span class="gold">100 % positive Bewertungen</span><div class="details">146 Verkäufe · Herausragend<br>Mitglied seit 2025</div><a class="review-link" href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div><p class="review-note">Stand: Whatnot 17.12.2026 · Cardmarket 18.12.2026</p></div></section>
@@ -530,9 +545,10 @@ section{padding:30px 5%}h2{font-size:27px}.subtitle{margin:0 0 16px}.products{gr
   </div>
 </section>
 </div>
+<section id="contactPage" hidden><div class="eyebrow">KONTAKT</div><h2>Du hast Fragen?</h2><p>Schreib mir gerne. Ich freue mich auf deine Nachricht!</p><p id="contactPageEmail" hidden></p><a class="btn" href="https://www.instagram.com/lukas.tcg/" target="_blank" rel="noopener noreferrer">Instagram</a></section>
 </main>
 
-<footer id="kontakt">
+<footer>
   <strong class="gold">LUKAS_TCG</strong>
   <p>Unabhängiger Sammelkarten-Shop im Aufbau.</p>
   <p>Impressum und Datenschutz werden vor
@@ -669,6 +685,8 @@ async function loadShopSettings() {
   const contact = document.getElementById('shopContact');
   contact.textContent = v?.contact_email ? 'Kontakt: ' + v.contact_email : '';
   contact.hidden = !v?.contact_email;
+  const pageEmail = document.getElementById('contactPageEmail');
+  pageEmail.textContent = contact.textContent; pageEmail.hidden = contact.hidden;
   updateSettingsNotice(products.reduce((sum,p)=>sum+p.price*(cart[p.id]||0),0));
   return !!v;
 }
@@ -717,7 +735,7 @@ function setLanguage(code){
 }
 function resetFilters(){
   document.getElementById('search').value='';
-  document.getElementById('category').value='Alle';
+  document.getElementById('category').value=currentPage==='einzelkarten'?'Einzelkarten':currentPage==='sealed'?'Sealed':'Alle';
   document.getElementById('language').value='Alle';
   document.getElementById('setFilter').value='';
   document.getElementById('sort').value='default';
@@ -768,7 +786,7 @@ function renderHighlights(){
   const selected=products.filter(p=>p.stock>0).slice(0,4);
   target.innerHTML=selected.map(productCard).join('') || '<p>Neue Highlights folgen bald.</p>';
 }
-function menuCategory(category){document.getElementById('navigation').close();resetFilters();setCategory(category);}
+function menuCategory(category){navigation.close();navigatePage(category==='Einzelkarten'?'einzelkarten':category==='Sealed'?'sealed':'shop');}
 const navigation=document.getElementById('navigation');
 document.getElementById('menuButton').onclick=()=>navigation.showModal();
 navigation.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>navigation.close()));
@@ -776,11 +794,42 @@ navigation.addEventListener('click',e=>{if(e.target===navigation){const r=naviga
 const filterToggle=document.getElementById('filterToggle');
 filterToggle.onclick=()=>{const panel=document.getElementById('filterPanel');panel.hidden=!panel.hidden;filterToggle.setAttribute('aria-expanded',String(!panel.hidden));};
 
-function setCategory(category){
-  document.getElementById("category").value = category;
-  renderProducts();
-  document.getElementById("shop").scrollIntoView();
+const pageViews = {
+  startseite:['start','highlights','bewertungen','shop'],
+  shop:['shop'], einzelkarten:['shop'], sealed:['shop'],
+  ankauf:['ankauf'], bewertungen:['bewertungen'],
+  'ueber-mich':['community'], kontakt:['contactPage']
+};
+let currentPage = null;
+function navigatePage(page){
+  if(location.hash === '#/'+page) showPage();
+  else location.hash="/"+page;
 }
+function showPage(){
+  const requested=location.hash.slice(1).replace(/^\//,'');
+  const alias={start:'startseite',community:'ueber-mich'};
+  const candidate=alias[requested]||requested;
+  const page=Object.prototype.hasOwnProperty.call(pageViews,candidate)?candidate:'startseite';
+  const visible=pageViews[page];
+  for(const id of ['start','highlights','bewertungen','shop','ankauf','community','contactPage']) document.getElementById(id).hidden=!visible.includes(id);
+  if(currentPage!==page){
+    currentPage=page;
+    resetFilters();
+    document.getElementById('category').value=page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed':'Alle';
+    document.getElementById('category').disabled=page==='einzelkarten'||page==='sealed';
+    document.querySelector('#shop h2').textContent=page==='einzelkarten'?'Einzelkarten':page==='sealed'?'Sealed-Produkte':'Unsere Produkte';
+    document.getElementById('filterPanel').hidden=true;
+    filterToggle.setAttribute('aria-expanded','false');
+    renderProducts();
+  }
+  currentPage=page;
+  navigation.querySelectorAll('a[href^="#"]').forEach(a=>{if(a.getAttribute('href')==='#/'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  if(navigation.open)navigation.close();
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+}
+window.addEventListener('hashchange',showPage);
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();navigatePage(a.getAttribute('href').slice(1).replace(/^\//,''));}));
+function setCategory(category){menuCategory(category);}
 
 document.getElementById('cartButton').addEventListener('animationend',function(event){if(event.target===this)this.classList.remove('cart-pulse');});
 let cartToastTimer;
@@ -982,7 +1031,7 @@ checkoutForm.onsubmit=async e=>{
   }catch(err){checkoutAttempt.uncertain=true;checkoutStatus.textContent='Antwort nicht verfügbar. Dieselbe Anfrage kann erneut versucht werden. Bitte vor einer neuen Bestellung den Bestellstatus prüfen.';}
   finally{checkoutBusy=false;controls.forEach(c=>c.disabled=false);document.getElementById('checkoutClose').disabled=false;}
 };
-renderProducts();
+showPage();
 renderHighlights();
 loadProducts();
 loadShopSettings();
