@@ -453,6 +453,14 @@ export async function onRequestPost({ request, env }) {
     // gemeinsam speichern.
     // Bei einem SQL-Fehler wird alles zurückgerollt.
 
+    // Bestellbestätigung als dauerhaften Versandauftrag speichern.
+    // Der Versand erfolgt separat und ausschließlich im Testbetrieb.
+    statements.push(env.DB.prepare(`
+      INSERT INTO email_jobs (event_key, order_id, email_type, status)
+      VALUES (?, (SELECT id FROM orders WHERE order_number = ?),
+              'order_confirmation', 'pending')
+    `).bind('order_confirmation:' + orderNumber, orderNumber));
+
     await env.DB.batch(statements);
 
     return json({
