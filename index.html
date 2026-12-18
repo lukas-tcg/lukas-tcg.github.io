@@ -448,6 +448,11 @@ main{min-height:55vh}
 @media(max-width:750px){#highlightProducts{gap:10px}#highlightProducts .product{flex:0 1 calc(50% - 5px);width:calc(50% - 5px);max-width:255px}}
 @media(max-width:340px){#highlightProducts .product{flex-basis:100%;width:100%}}
 @media(prefers-reduced-motion:reduce){#highlightProducts .product{transition:none}#highlightProducts .product:hover{transform:none}}
+
+#ankaufHinweis{padding-top:12px;padding-bottom:12px}
+.ankauf-teaser{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:22px 26px;border:1px solid var(--gold);border-radius:12px;background:linear-gradient(120deg,#292012,#151515)}
+.ankauf-teaser h2{font-size:clamp(20px,3vw,26px);margin:5px 0}.ankauf-teaser p{color:#ccc;margin:0;font-size:14px}.ankauf-teaser .btn{flex-shrink:0;text-align:center}
+@media(max-width:750px){.ankauf-teaser{flex-direction:column;align-items:stretch;gap:14px;padding:18px;text-align:center}}
 </style>
 </head>
 <body>
@@ -501,6 +506,13 @@ main{min-height:55vh}
 <section id="bewertungen"><div class="review-list"><h2 style="font-size:20px;margin-top:10px">Meine Verkäuferprofile &amp; Bewertungen</h2>
 <div class="review-row"><span class="review-mark" aria-hidden="true">W</span><div class="review-body"><strong>Whatnot</strong><span class="gold">★★★★★ 5,0 / 5,0</span><div class="details">6.800 verkaufte Artikel · 1.118 Bewertungen<br>Mitglied seit 2025</div><a class="review-link" href="https://www.whatnot.com/de-DE/user/lukas_tcg" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div>
 <div class="review-row"><span class="review-mark cm" aria-hidden="true">CM</span><div class="review-body"><strong>Cardmarket</strong><span class="gold">100 % positive Bewertungen</span><div class="details">146 Verkäufe · Herausragend<br>Mitglied seit 2025</div><a class="review-link" href="https://www.cardmarket.com/de/Pokemon/Users/Pokefreak21122003" target="_blank" rel="noopener noreferrer">Zum Verkäuferprofil ↗</a></div></div><p class="review-note">Stand: Whatnot 17.12.2026 · Cardmarket 18.12.2026</p></div></section>
+
+<section id="ankaufHinweis" hidden>
+  <div class="ankauf-teaser">
+    <div><div class="eyebrow">POKÉMON-ANKAUF</div><h2>Deine Karten. Mein Angebot.</h2><p>Du möchtest Einzelkarten, ganze Sammlungen oder Sealed-Produkte verkaufen? Schick mir gerne eine unverbindliche Anfrage!</p></div>
+    <a class="btn" href="#/ankauf">Zum Ankauf →</a>
+  </div>
+</section>
 
 <section id="shop">
   <div class="eyebrow">LUKAS_TCG SHOP</div>
@@ -795,7 +807,7 @@ const filterToggle=document.getElementById('filterToggle');
 filterToggle.onclick=()=>{const panel=document.getElementById('filterPanel');panel.hidden=!panel.hidden;filterToggle.setAttribute('aria-expanded',String(!panel.hidden));};
 
 const pageViews = {
-  startseite:['start','highlights','bewertungen','shop'],
+  startseite:['start','highlights','bewertungen','ankaufHinweis','shop'],
   shop:['shop'], einzelkarten:['shop'], sealed:['shop'],
   ankauf:['ankauf'], bewertungen:['bewertungen'],
   'ueber-mich':['community'], kontakt:['contactPage']
@@ -811,7 +823,7 @@ function showPage(){
   const candidate=alias[requested]||requested;
   const page=Object.prototype.hasOwnProperty.call(pageViews,candidate)?candidate:'startseite';
   const visible=pageViews[page];
-  for(const id of ['start','highlights','bewertungen','shop','ankauf','community','contactPage']) document.getElementById(id).hidden=!visible.includes(id);
+  for(const id of ['start','highlights','bewertungen','ankaufHinweis','shop','ankauf','community','contactPage']) document.getElementById(id).hidden=!visible.includes(id);
   if(currentPage!==page){
     currentPage=page;
     resetFilters();
