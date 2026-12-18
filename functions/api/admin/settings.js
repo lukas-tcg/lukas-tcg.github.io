@@ -82,6 +82,11 @@ export async function onRequestPut({ request, env }) {
       typeof value === "string" &&
       value.length <= max;
 
+    const validReservation = value =>
+      Number.isSafeInteger(value) &&
+      value >= 15 &&
+      value <= 1440;
+
     if (
       !validMoney(data.minimum_order_cents) ||
       !validSwitch(data.vacation_mode) ||
@@ -95,6 +100,24 @@ export async function onRequestPut({ request, env }) {
     ) {
       return json({
         error: "Bitte überprüfe deine Eingaben."
+      }, 400);
+    }
+
+    // Kompatibilität mit der bisherigen Admin-Oberfläche.
+    // Fehlt die Reservierungsdauer, bleibt sie unverändert.
+
+    const hasReservation =
+      Object.prototype.hasOwnProperty.call(
+        data,
+        "reservation_minutes"
+      );
+
+    if (
+      hasReservation &&
+      !validReservation(data.reservation_minutes)
+    ) {
+      return json({
+        error: "Die Reservierungsdauer muss zwischen 15 und 1440 Minuten liegen."
       }, 400);
     }
 
@@ -139,6 +162,9 @@ export async function onRequestPut({ request, env }) {
         free_shipping_min_cents = ?,
         processing_time = ?,
         contact_email = ?,
+        reservation_minutes = COALESCE(
+          ?, reservation_minutes
+        ),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = 1
     `).bind(
@@ -150,7 +176,10 @@ export async function onRequestPut({ request, env }) {
       data.free_shipping_active,
       data.free_shipping_min_cents,
       data.processing_time.trim(),
-      email
+      email,
+      hasReservation
+        ? data.reservation_minutes
+        : null
     ).run();
 
     if (result.meta.changes !== 1) {
