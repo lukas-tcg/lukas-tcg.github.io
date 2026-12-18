@@ -1,3 +1,4 @@
+
 function json(data, status = 200) {
   return Response.json(data, {
     status,
@@ -21,7 +22,14 @@ function validate(p) {
     Number.isSafeInteger(p.price_cents) &&
     p.price_cents >= 0 &&
     Number.isSafeInteger(p.stock) &&
-    p.stock >= 0;
+    p.stock >= 0 &&
+    (
+      p.subcategory_id == null ||
+      (
+        Number.isSafeInteger(p.subcategory_id) &&
+        p.subcategory_id > 0
+      )
+    );
 }
 
 function values(p) {
@@ -64,11 +72,34 @@ function sameOrigin(request) {
     new URL(request.url).origin;
 }
 
+async function validSubcategory(env, p, existing = null) {
+  if (p.subcategory_id == null) return true;
+
+  const sub = await env.DB.prepare(`
+    SELECT id, category, active
+    FROM shop_subcategories
+    WHERE id = ?
+  `).bind(p.subcategory_id).first();
+
+  if (!sub || sub.category !== p.category) {
+    return false;
+  }
+
+  return sub.active === 1 ||
+    (
+      existing &&
+      existing.subcategory_id === sub.id &&
+      existing.category === p.category
+    );
+}
+
 export async function onRequestGet({ env }) {
   try {
     const { results } = await env.DB.prepare(`
       SELECT
         p.*,
+        c.name AS subcategory_name,
+        c.active AS subcategory_active,
         s.weight_grams,
         s.length_mm,
         s.width_mm,
@@ -76,6 +107,8 @@ export async function onRequestGet({ env }) {
       FROM products p
       LEFT JOIN product_shipping s
         ON s.product_id = p.id
+      LEFT JOIN shop_subcategories c
+        ON c.id = p.subcategory_id
       ORDER BY p.id DESC
     `).all();
 
@@ -110,14 +143,39 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
+    if (!await validSubcategory(env, p)) {
+      return json({
+        error: "Ungültige oder deaktivierte Unterkategorie"
+      }, 400);
+    }
+
     const statements = [
       env.DB.prepare(`
         INSERT INTO products (
           name, category, set_name, card_number,
           rarity, language, condition, description,
-          price_cents, stock, image_url, active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0)
-      `).bind(...values(p))
+          price_cents, stock, image_url, active,
+          subcategory_id
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0,
+          CASE
+            WHEN ? IS NULL THEN NULL
+            WHEN EXISTS (
+              SELECT 1 FROM shop_subcategories
+              WHERE id = ?
+                AND category = ?
+                AND active = 1
+            ) THEN ?
+            ELSE -1
+          END
+        )
+      `).bind(
+        ...values(p),
+        p.subcategory_id ?? null,
+        p.subcategory_id ?? null,
+        p.category,
+        p.subcategory_id ?? null
+      )
     ];
 
     if (s) {
@@ -143,6 +201,13 @@ export async function onRequestPost({ request, env }) {
 
   } catch (error) {
     console.error(error);
+
+    if (String(error.message).includes("FOREIGN KEY")) {
+      return json({
+        error: "Unterkategorie wurde geändert. Bitte neu laden."
+      }, 409);
+    }
+
     return json({
       error: "Speichern fehlgeschlagen"
     }, 500);
@@ -187,6 +252,38 @@ export async function onRequestPut({ request, env }) {
   }
 
   try {
+    const existing = await env.DB.prepare(`
+      SELECT id, category, subcategory_id
+      FROM products
+      WHERE id = ?
+    `).bind(p.id).first();
+
+    if (!existing) {
+      return json({
+        error: "Produkt nicht gefunden"
+      }, 404);
+    }
+
+    const hasSubcategory =
+      Object.prototype.hasOwnProperty.call(
+        p, "subcategory_id"
+      );
+
+    if (!hasSubcategory) {
+      p.subcategory_id =
+        existing.category === p.category
+          ? existing.subcategory_id
+          : null;
+    }
+
+    if (!await validSubcategory(env, p, existing)) {
+      return json({
+        error: "Ungültige oder deaktivierte Unterkategorie"
+      }, 400);
+    }
+
+    const subId = p.subcategory_id ?? null;
+
     const statements = [
       env.DB.prepare(`
         UPDATE products SET
@@ -200,9 +297,33 @@ export async function onRequestPut({ request, env }) {
           description = ?,
           price_cents = ?,
           stock = ?,
-          active = ?
+          active = ?,
+          subcategory_id = CASE
+            WHEN ? IS NULL THEN NULL
+            WHEN EXISTS (
+              SELECT 1 FROM shop_subcategories c
+              WHERE c.id = ?
+                AND c.category = ?
+                AND (
+                  c.active = 1 OR
+                  (
+                    c.id = products.subcategory_id
+                    AND c.category = products.category
+                  )
+                )
+            ) THEN ?
+            ELSE -1
+          END
         WHERE id = ?
-      `).bind(...values(p), p.active, p.id)
+      `).bind(
+        ...values(p),
+        p.active,
+        subId,
+        subId,
+        p.category,
+        subId,
+        p.id
+      )
     ];
 
     if (s) {
@@ -246,6 +367,13 @@ export async function onRequestPut({ request, env }) {
 
   } catch (error) {
     console.error(error);
+
+    if (String(error.message).includes("FOREIGN KEY")) {
+      return json({
+        error: "Unterkategorie wurde geändert. Bitte neu laden."
+      }, 409);
+    }
+
     return json({
       error: "Bearbeiten fehlgeschlagen"
     }, 500);
