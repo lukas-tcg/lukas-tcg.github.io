@@ -253,7 +253,7 @@ Produktbilder können nach dem Speichern hochgeladen werden.
 </section>
 <section data-view="orders" hidden>
 <h2>Bestellungen</h2>
-<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Neueste 100 Bestellungen. Testbestellungen sind ausdrücklich gekennzeichnet. Nur Ansicht, keine Zahlungs- oder Lageränderungen.</p>
+<div class="panel"><h3>Bestellverwaltung</h3><p class="muted">Neueste 100 Bestellungen. Testbestellungen sind ausdrücklich gekennzeichnet. Nur Testbestellungen sind bearbeitbar. Keine echten Zahlungs- oder Lageränderungen.</p>
 <button type="button" id="ordersLoad">Bestellungen aktualisieren</button>
 <label>Anzeige<select id="ordersFilter"><option value="all">Alle Bestellungen</option><option value="test">Testbestellungen</option><option value="real">Echte Bestellungen</option></select></label>
 <p id="ordersStatus" role="status"></p><div id="ordersList"></div></div>
@@ -1104,7 +1104,7 @@ function renderOrders(){
   const rows=orderRows.filter(o=>filter==='all'||(filter==='test'?o.is_test===1:o.is_test===0));
   if(!rows.length){orderNode(list,'p','Keine Bestellungen in dieser Ansicht.');return;}
   for(const o of rows){
-    const card=document.createElement('details');card.className='order-card';list.append(card);
+    const card=document.createElement('details');card.className='order-card';card.dataset.orderId=String(o.id);list.append(card);
     orderNode(card,'summary',`${o.is_test===1?'TESTBESTELLUNG · ':''}#${o.id} · ${money(o.total_cents)} · ${orderStates[o.order_status]||o.order_status} · ${o.first_name} ${o.last_name}`);
     orderNode(card,'p',`Bestellnummer: ${o.order_number}\nErstellt (UTC): ${o.created_at}`);
     orderNode(card,'h3','Kontaktdaten & Lieferanschrift');
@@ -1117,9 +1117,45 @@ function renderOrders(){
     orderNode(card,'p',`Zahlungsart: ${o.payment_method==='paypal'?'PayPal':o.payment_method==='bank_transfer'?'Banküberweisung':o.payment_method}\n${payStates[o.payment_status]||o.payment_status}\nBestellstatus: ${orderStates[o.order_status]||o.order_status}\nVersand: ${o.shipping_carrier} · ${o.shipping_name}\nSendungsnummer: ${o.tracking_number||'Noch keine'}`);
     orderNode(card,'h3','Notizen');
     orderNode(card,'p',`Kundenhinweis: ${o.customer_note||'–'}\nInterne Notiz: ${o.admin_note||'–'}`);
+    if(o.is_test!==1)continue;
+    orderNode(card,'h3','Testbestellung bearbeiten');
+    const form=document.createElement('form');card.append(form);
+    function field(label,tag,value,options){
+      const wrapper=orderNode(form,'label',label);
+      const el=document.createElement(tag);wrapper.append(el);
+      if(options)for(const [key,text] of Object.entries(options)){
+        const opt=orderNode(el,'option',text);opt.value=key;
+      }
+      el.value=value||'';return el;
+    }
+    const payment=field('Zahlungsstatus','select',o.payment_status,payStates);
+    const status=field('Bestellstatus','select',o.order_status,orderStates);
+    const tracking=field('Sendungsnummer','input',o.tracking_number);tracking.maxLength=150;
+    const note=field('Interne Notiz','textarea',o.admin_note);note.maxLength=5000;
+    const save=orderNode(form,'button','Änderungen speichern');save.type='submit';
+    const message=orderNode(form,'p','');message.setAttribute('role','status');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const version=orderVersion;
+      const payload={id:o.id,payment_status:payment.value,order_status:status.value,tracking_number:tracking.value,admin_note:note.value};
+      const controls=[payment,status,tracking,note,save];controls.forEach(el=>el.disabled=true);
+      message.textContent='Wird gespeichert …';
+      try{
+        const result=await api('orders','PUT',payload);
+        if(version!==orderVersion||!form.isConnected)return;
+        if(result.success!==true)throw new Error('Speichern fehlgeschlagen.');
+        Object.assign(o,payload);
+        card.querySelector('summary').textContent=`TESTBESTELLUNG · #${o.id} · ${money(o.total_cents)} · ${orderStates[o.order_status]} · ${o.first_name} ${o.last_name}`;
+        await loadOrders(o.id,'Änderungen gespeichert. ');
+      }catch(e){
+        if(version!==orderVersion||!form.isConnected)return;
+        if(e.status===401){showLogin(e.message);return;}
+        message.textContent=e.message;
+      }finally{controls.forEach(el=>el.disabled=false);}
+    });
   }
 }
-async function loadOrders(){
+async function loadOrders(openId=null,prefix=''){
   const version=++orderVersion;
   $('ordersLoad').disabled=true;
   $('ordersList').replaceChildren();orderRows=[];
@@ -1129,12 +1165,13 @@ async function loadOrders(){
     if(version!==orderVersion)return;
     if(data.success!==true||!Array.isArray(data.orders))throw new Error('Ungültige Bestelldaten.');
     orderRows=data.orders;
-    $('ordersStatus').textContent=`${orderRows.length} Bestellungen geladen.`;
+    $('ordersStatus').textContent=`${prefix}${orderRows.length} Bestellungen geladen.`;
     renderOrders();
+    if(openId!==null){for(const card of $('ordersList').querySelectorAll('details')){if(card.dataset.orderId===String(openId))card.open=true;}}
   }catch(e){if(version!==orderVersion)return;if(e.status===401){showLogin(e.message);return;}$('ordersStatus').textContent=e.message;}
   finally{if(version===orderVersion)$('ordersLoad').disabled=false;}
 }
-$('ordersLoad').onclick=loadOrders;
+$('ordersLoad').onclick=()=>loadOrders();
 $('ordersFilter').onchange=renderOrders;
 
 function selectPage(page) {
