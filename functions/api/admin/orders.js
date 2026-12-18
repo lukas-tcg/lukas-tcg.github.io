@@ -22,7 +22,10 @@ export async function onRequestGet({ env }) {
         total_cents, tracking_number,
         customer_note, admin_note,
         is_test, created_at, updated_at,
-        paid_at, shipped_at
+        paid_at, shipped_at,
+        stock_reserved,
+        reservation_expires_at,
+        cancellation_reason
       FROM orders
       ORDER BY id DESC
       LIMIT 100
@@ -107,7 +110,11 @@ export async function onRequestPut({ request, env }) {
       }, 400);
     }
 
-    if (!data || typeof data !== "object") {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      Array.isArray(data)
+    ) {
       return json({
         error: "Ungültige Anfrage."
       }, 400);
@@ -167,7 +174,13 @@ export async function onRequestPut({ request, env }) {
     }
 
     const existing = await env.DB.prepare(`
-      SELECT id, is_test
+      SELECT
+        id,
+        is_test,
+        order_status,
+        payment_status,
+        cancellation_reason,
+        shipped_at
       FROM orders
       WHERE id = ?
     `).bind(id).first();
@@ -184,9 +197,56 @@ export async function onRequestPut({ request, env }) {
       }, 403);
     }
 
+    if (
+      existing.order_status === "cancelled" &&
+      data.order_status !== "cancelled"
+    ) {
+      return json({
+        error: "Diese Bestellung wurde bereits storniert. Bitte aktualisieren."
+      }, 409);
+    }
+
+    if (
+      data.order_status === "cancelled" &&
+      data.payment_status === "paid" &&
+      existing.payment_status !== "paid"
+    ) {
+      return json({
+        error: "Stornierte Bestellungen können nicht als bezahlt markiert werden."
+      }, 409);
+    }
+
+    if (
+      existing.order_status === "completed" &&
+      data.order_status !== "completed"
+    ) {
+      return json({
+        error: "Abgeschlossene Bestellungen können nicht zurückgesetzt werden."
+      }, 409);
+    }
+
+    if (
+      (
+        existing.order_status === "shipped" ||
+        existing.shipped_at
+      ) &&
+      !["shipped", "completed"].includes(data.order_status)
+    ) {
+      return json({
+        error: "Versendete Bestellungen können nicht zurückgesetzt oder storniert werden."
+      }, 409);
+    }
+
     const result = await env.DB.prepare(`
       UPDATE orders
       SET
+        cancellation_reason = CASE
+          WHEN order_status <> 'cancelled'
+            AND ? = 'cancelled'
+          THEN 'manual'
+          ELSE cancellation_reason
+        END,
+
         order_status = ?,
         payment_status = ?,
         tracking_number = ?,
@@ -200,25 +260,33 @@ export async function onRequestPut({ request, env }) {
         END,
 
         shipped_at = CASE
-          WHEN ? = 'shipped'
+          WHEN ? IN ('shipped', 'completed')
           THEN COALESCE(shipped_at, CURRENT_TIMESTAMP)
           ELSE shipped_at
         END
 
-      WHERE id = ? AND is_test = 1
+      WHERE id = ?
+        AND is_test = 1
+        AND order_status = ?
+        AND payment_status = ?
+
+      RETURNING id
     `).bind(
+      data.order_status,
       data.order_status,
       data.payment_status,
       data.tracking_number.trim(),
       data.admin_note.trim(),
       data.payment_status,
       data.order_status,
-      id
-    ).run();
+      id,
+      existing.order_status,
+      existing.payment_status
+    ).all();
 
-    if (result.meta.changes !== 1) {
+    if (!result.results || result.results.length !== 1) {
       return json({
-        error: "Bestellung konnte nicht aktualisiert werden."
+        error: "Die Bestellung wurde zwischenzeitlich geändert. Bitte aktualisieren."
       }, 409);
     }
 
@@ -229,6 +297,26 @@ export async function onRequestPut({ request, env }) {
 
   } catch (error) {
     console.error("Admin orders PUT failed", error);
+
+    const message = String(error.message || "");
+
+    if (message.includes("ORDER_ALREADY_CANCELLED")) {
+      return json({
+        error: "Diese Bestellung wurde bereits storniert."
+      }, 409);
+    }
+
+    if (message.includes("ORDER_ALREADY_SHIPPED")) {
+      return json({
+        error: "Diese Bestellung wurde bereits versendet."
+      }, 409);
+    }
+
+    if (message.includes("PRODUCT_MISSING")) {
+      return json({
+        error: "Die Stornierung konnte wegen fehlender Produktdaten nicht durchgeführt werden."
+      }, 409);
+    }
 
     return json({
       error: "Bestellung konnte nicht gespeichert werden."
